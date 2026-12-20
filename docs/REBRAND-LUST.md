@@ -282,3 +282,15 @@ Laporkan dalam urutan ini, singkat dan faktual:
 4. Penyebab dan perbaikan bug skeleton Manga.
 5. Hal yang belum dikerjakan atau butuh keputusan saya.
 Jangan klaim sesuatu sudah berfungsi kalau belum dijalankan atau diuji.
+
+## 11. Keamanan (wajib, prioritas tinggi)
+
+Keamanan diutamakan di atas kecepatan dan tampilan. Baca `AGENTS.md` (bagian Keamanan) dan `docs/SECURITY.md` sebelum mengerjakan Fase 1, lalu patuhi di setiap fase. Ringkasnya:
+
+- Tidak ada rahasia di kode, di `NEXT_PUBLIC_*`, atau di git. Service role key hanya di server.
+- RLS aktif di semua tabel; otorisasi admin diperiksa di server; validasi input dengan skema (zod).
+- URL dari admin atau user hanya `https:`, tautan keluar memakai `rel="noopener noreferrer"`, tanpa `dangerouslySetInnerHTML` untuk data user atau admin.
+- Header keamanan (CSP, HSTS, Referrer-Policy, Permissions-Policy), rate limit, dan `/design-preview` noindex.
+- Password mengikuti `docs/AUTH.md`.
+- Tidak boleh ada konten, data contoh, atau maskot yang menampilkan anak di bawah umur, termasuk karakter yang digambarkan seperti anak-anak.
+- Tambahkan ke laporan akhir: daftar celah yang ditemukan atau belum ditutup, dan hasil checklist di akhir `docs/SECURITY.md`.

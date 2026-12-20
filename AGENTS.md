@@ -22,6 +22,19 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 8. Jalankan `npm run lint` dan `npm run build` di akhir setiap fase dan perbaiki semua error.
 9. Jangan klaim sesuatu berfungsi kalau belum dijalankan atau diuji. Laporkan jujur apa yang belum teruji.
 
+## Keamanan (wajib, detail di `docs/SECURITY.md`)
+
+- Keamanan diutamakan di atas kecepatan dan tampilan. Kalau ada konflik, pilih yang lebih aman dan laporkan.
+- Jangan pernah menaruh rahasia (kunci, token, service role key) di kode, di `NEXT_PUBLIC_*`, atau di git.
+- RLS wajib aktif di setiap tabel Supabase baru. Otorisasi admin diperiksa di server, bukan hanya di UI.
+- Validasi semua input di server dengan skema (zod). Jangan pakai `dangerouslySetInnerHTML` untuk data user atau admin.
+- URL dari admin atau user: hanya `https:`, tautan keluar pakai `rel="noopener noreferrer"`, tanpa redirect dari parameter query.
+- Pasang rate limit di login, daftar, request, lapor link, dan pencarian.
+- Password mengikuti `docs/AUTH.md` (minimal 12 karakter, cek password bocor, hash argon2id atau bcrypt).
+- Tidak boleh ada konten yang menampilkan anak di bawah umur, termasuk karakter yang digambarkan seperti anak-anak. Jangan membuat data contoh, maskot, atau teks yang mengarah ke sana.
+- Jangan menambah pelacak pihak ketiga.
+- Kalau menemukan celah, laporkan di hasil kerja dengan jelas, jangan disembunyikan.
+
 ## Brand singkat
 
 Nama **Lust**, tagline "Koleksi after dark.", palet hitam #0D0B10 + crimson #C2185B + emas #F1D9A8 / #FFC34D. Lengkapnya di `docs/BRAND.md`.
