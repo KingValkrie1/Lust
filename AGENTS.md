@@ -22,6 +22,12 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 8. Jalankan `npm run lint` dan `npm run build` di akhir setiap fase dan perbaiki semua error.
 9. Jangan klaim sesuatu berfungsi kalau belum dijalankan atau diuji. Laporkan jujur apa yang belum teruji.
 
+## Tata letak dan tampilan (masukan pemilik, mengalahkan `docs/REBRAND-LUST.md` kalau bertentangan)
+
+- Jangan pakai thumbnail besar-besar sebagai default. Default di HP: tampilan Daftar (thumbnail sekitar 64 px di kiri, info padat di kanan) atau grid kecil 3 kolom. Grid besar hanya sebagai pilihan. Lihat `docs/FEATURES.md` nomor 28 dan 29.
+- Tampilan harus terasa polos dan padat seperti situs katalog, bukan template: satu warna aksen flat, latar abu-hitam netral, tanpa gradient dan glow, satu font sans, sudut kecil (sekitar 4 px).
+- Tanpa animasi dekoratif (kilau emas, carousel otomatis, efek bercahaya). Animasi hanya yang berguna: respons tekan dan gambar muncul halus saat dimuat.
+
 ## Keamanan (wajib, detail di `docs/SECURITY.md`)
 
 - Keamanan diutamakan di atas kecepatan dan tampilan. Kalau ada konflik, pilih yang lebih aman dan laporkan.

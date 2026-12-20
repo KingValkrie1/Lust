@@ -46,6 +46,30 @@ Untuk keamanan dan kenyamanan user:
 26. **Hemat data.** Mode yang mematikan carousel otomatis dan memuat gambar lebih kecil.
 27. **Pilihan aksen.** Crimson, emas, atau ungu; kontras tetap lolos batas yang ada di `docs/BRAND.md`.
 
+## Batch 3
+
+Tata letak padat (masukan pemilik: thumbnail besar-besar kurang bagus):
+
+28. **Pilihan tampilan.** Empat mode yang bisa diganti dan diingat per perangkat: Daftar (default di HP), Grid kecil (3 kolom di HP), Grid besar, dan Tabel (desktop). Default tidak lagi grid besar 2 kolom.
+29. **Baris daftar padat.** Thumbnail kecil (sekitar 64 px) di kiri, lalu judul, genre, versi, ukuran, tanggal update, dan jumlah unduhan dalam 2-3 baris teks. Tombol Save dan Download langsung di baris.
+30. **Pratinjau saat ditahan.** Tekan lama atau arahkan kursor pada baris untuk melihat thumbnail dan deskripsi singkat yang lebih besar tanpa pindah halaman.
+31. **Feed "Update terbaru".** Daftar teks satu baris per item (judul, versi, tanggal) tanpa thumbnail, untuk memantau pembaruan dengan cepat.
+
+Konten dan data:
+
+32. **Checksum file.** Admin mengisi hash SHA-256 dan ukuran; user bisa memverifikasi bahwa file yang diunduh tidak rusak atau diganti. Nilai tambah keamanan.
+33. **"Terakhir dicek".** Tiap link menampilkan tanggal terakhir diverifikasi admin. Melengkapi fitur lapor link.
+34. **Halaman seri dan developer.** Game, manga, dan video dari seri atau pembuat yang sama dikelompokkan; user bisa follow dan dapat notifikasi saat ada rilis baru.
+35. **Penanda "sudah diunduh".** Kartu atau baris menunjukkan judul yang pernah diunduh dan versi yang diunduh, supaya tidak mengunduh dua kali.
+36. **Usulan koreksi data.** User bisa mengusulkan tag, genre, atau judul yang lebih tepat; admin menyetujui atau menolak. Rate limit sama seperti lapor link.
+37. **Jadwal rilis.** Daftar "Segera hadir" dari judul yang dijadwalkan admin.
+
+Untuk admin dan kenyamanan:
+
+38. **Pencarian tanpa hasil.** Admin melihat kata yang paling sering dicari tapi tidak ada hasilnya; bisa langsung dijadikan daftar judul yang perlu ditambah.
+39. **Mode tamu penuh.** Simpanan, riwayat, dan tag yang disembunyikan tersimpan di perangkat tanpa akun, lalu disinkronkan kalau user login nanti.
+40. **Pintasan keyboard (desktop).** `/` untuk cari, `j`/`k` pindah baris, `s` simpan, `Enter` buka.
+
 ## Prioritas yang disarankan
 
-Mulai dari yang paling berpengaruh dan murah: 1 (lapor link), 3 (filter tag), 9 (pelacak versi), 14 (tag disembunyikan), lalu 22 dan 24 (keamanan). PWA dan fitur lain menyusul.
+Mulai dari yang paling berpengaruh dan murah: 28 dan 29 (tampilan padat), 1 (lapor link), 3 (filter tag), 9 (pelacak versi), 14 (tag disembunyikan), 32 (checksum), lalu 22 dan 24 (keamanan). PWA dan fitur lain menyusul.
