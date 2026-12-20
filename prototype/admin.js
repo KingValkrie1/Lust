@@ -1,0 +1,666 @@
+(function () {
+  'use strict';
+  var KEY = 'lust_admin_v1';
+  var GENRES = ['Visual novel', 'Fantasy RPG', 'Simulation', 'Adventure', 'Action RPG', 'Strategy', 'Comedy', 'Drama', 'Romance'];
+  var TYPES = { game: 'Game', video: 'Video', manga: 'Manga' };
+  var STAT = { draft: 'Draft', published: 'Tayang', scheduled: 'Terjadwal', trash: 'Sampah' };
+  var REASONS = { dead: 'Link mati', broken: 'File rusak', wrong: 'Salah judul' };
+  var DAY = 86400000;
+  var S;
+
+  /* ---------- helpers ---------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
+  function append(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(el, x); }); return; }
+    el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function h(tag, attrs) {
+    var el = document.createElement(tag), a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v == null || v === false || k === 'value' || k === 'checked') return;
+      if (k === 'class') el.className = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    if (a.value != null) el.value = a.value;
+    if (a.checked) el.checked = true;
+    return el;
+  }
+  function uid() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function slugify(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item'; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function fd(t) { return t ? new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'; }
+  function fdt(t) { return new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function toInput(t) { var d = new Date(t - new Date(t).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }
+  function hueOf(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 360; return n; }
+  function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  var tt;
+  function toast(msg, kind) {
+    var t = $('#toast'); t.textContent = msg; t.className = 'toast ' + (kind || ''); t.hidden = false;
+    clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 3800);
+  }
+
+  /* ---------- data ---------- */
+  function mk(id, type, title, genre, status, tags, ago) {
+    var game = type === 'game';
+    return {
+      id: id, type: type, title: title, slug: slugify(title), desc: 'Deskripsi contoh untuk ' + title + '.', genre: genre, tags: tags,
+      platform: game ? 'PC' : '', version: game ? '0.9' : '', size: game ? '1.2 GB' : '', lang: 'English', dev: 'Sample Studio', year: 2026,
+      chapters: type === 'manga' ? 24 : '', mstatus: 'Ongoing', duration: type === 'video' ? '18:40' : '',
+      status: status, publishAt: status === 'scheduled' ? Date.now() + 2 * DAY : null, thumb: null, shots: [],
+      links: [{ label: 'Download', url: 'https://safelinku.com/' + id, checked: ago > 40 ? Date.now() - ago * DAY : Date.now() - 2 * DAY }],
+      checksum: '', adult: true, deleted: false, hue: hueOf(id), created: Date.now() - (ago + 5) * DAY, updated: Date.now() - ago * DAY
+    };
+  }
+  function seed() {
+    var items = [
+      mk('g01', 'game', 'Adult game 01', 'Visual novel', 'published', ['Romance'], 1),
+      mk('g02', 'game', 'Adult game 02', 'Fantasy RPG', 'published', ['Fantasy'], 3),
+      mk('g03', 'game', 'Adult game 03', 'Simulation', 'published', ['Comedy'], 9),
+      mk('g04', 'game', 'Adult game 04', 'Adventure', 'draft', ['Drama'], 2),
+      mk('g05', 'game', 'Adult game 05', 'Visual novel', 'scheduled', ['Romance'], 0),
+      mk('g06', 'game', 'Adult game 06', 'Strategy', 'published', ['Sci-fi'], 52),
+      mk('v01', 'video', 'Adult video 01', 'Romance', 'published', ['Slice of life'], 4),
+      mk('v02', 'video', 'Adult video 02', 'Comedy', 'published', ['Comedy'], 6),
+      mk('v03', 'video', 'Adult video 03', 'Drama', 'draft', ['Drama'], 1),
+      mk('m01', 'manga', 'Adult manga 01', 'Romance', 'published', ['Romance'], 5),
+      mk('m02', 'manga', 'Adult manga 02', 'Fantasy RPG', 'published', ['Fantasy'], 12),
+      mk('m03', 'manga', 'Adult manga 03', 'Comedy', 'draft', ['Comedy'], 0)
+    ];
+    var n = Date.now();
+    return {
+      items: items,
+      tags: ['Comedy', 'Drama', 'Fantasy', 'Mystery', 'Romance', 'Sci-fi', 'Slice of life', 'Strategy'],
+      requests: [
+        { id: 'r1', title: 'Sample Quest', type: 'game', ref: 'https://example.com/sample-quest', note: 'Versi bahasa Inggris kalau ada.', status: 'new', date: n - 1 * DAY },
+        { id: 'r2', title: 'Moonlit Story', type: 'manga', ref: 'javascript:alert(1)', note: 'Contoh link berbahaya: harus tampil sebagai teks, tidak bisa diklik.', status: 'new', date: n - 2 * DAY },
+        { id: 'r3', title: 'Night Shift Anime', type: 'video', ref: '', note: '', status: 'new', date: n - 3 * DAY },
+        { id: 'r4', title: 'Old Request', type: 'game', ref: '', note: 'Sudah ditambahkan.', status: 'done', date: n - 20 * DAY }
+      ],
+      reports: [
+        { id: 'p1', itemId: 'g02', reason: 'dead', count: 3, status: 'open', date: n - 1 * DAY },
+        { id: 'p2', itemId: 'v01', reason: 'broken', count: 1, status: 'open', date: n - 2 * DAY },
+        { id: 'p3', itemId: 'm01', reason: 'wrong', count: 1, status: 'fixed', date: n - 9 * DAY }
+      ],
+      log: [{ t: n - 2 * DAY, a: 'Data contoh dibuat' }],
+      settings: {
+        site: 'Lust', announce: '', announceOn: false, maintenance: false,
+        allowed: ['safelinku.com'],
+        block: ['loli', 'lolicon', 'shota', 'shotacon', 'underage', 'under age', 'bawah umur', 'anak kecil', 'bocah', 'child', 'children', 'pedo', 'toddler', 'infant']
+      }
+    };
+  }
+  function load() {
+    try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+    if (!S || !S.items || !S.settings) S = seed();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+    catch (e) { toast('Penyimpanan browser penuh. Hapus beberapa gambar atau ekspor data dulu.', 'bad'); return false; }
+  }
+  function logit(a) { S.log.unshift({ t: Date.now(), a: a }); S.log = S.log.slice(0, 150); }
+  function eff(it) {
+    if (it.deleted) return 'trash';
+    if (it.status === 'scheduled' && it.publishAt && it.publishAt <= Date.now()) return 'published';
+    return it.status;
+  }
+  function item(id) { return S.items.filter(function (i) { return i.id === id; })[0]; }
+  function blockHit(text) {
+    var words = (S.settings.block || []).filter(Boolean);
+    if (!words.length) return '';
+    var m = new RegExp('\\b(' + words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'i').exec(text);
+    return m ? m[1] : '';
+  }
+  function checkUrl(u) {
+    u = (u || '').trim(); var x;
+    if (!u) return 'Link belum diisi.';
+    try { x = new URL(u); } catch (e) { return 'Alamat link tidak valid. Contoh: https://safelinku.com/abc'; }
+    if (x.protocol !== 'https:') return 'Link harus diawali https://';
+    var al = S.settings.allowed || [];
+    if (al.length && !al.some(function (d) { return x.hostname === d || x.hostname.slice(-(d.length + 1)) === '.' + d; }))
+      return 'Domain ' + x.hostname + ' belum ada di daftar yang diizinkan. Tambahkan di Pengaturan kalau memang benar.';
+    return '';
+  }
+  function safeHref(u) { try { var x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; } }
+
+  /* ---------- ui bits ---------- */
+  function thumb(it) {
+    var cls = 'th' + (it.type === 'video' ? ' v' : '');
+    if (it.thumb) return h('img', { class: cls, src: it.thumb, alt: '', width: it.type === 'video' ? 80 : 48, height: it.type === 'video' ? 45 : 64 });
+    var el = h('div', { class: cls + ' ph' }, 'Tanpa gambar'); el.style.setProperty('--h', it.hue || 340); return el;
+  }
+  function badge(st, extra) { return h('span', { class: 'badge ' + st }, STAT[st] || st, extra || ''); }
+  function ask(title, msg, o) {
+    o = o || {};
+    return new Promise(function (res) {
+      var done = false, dlg = h('dialog', { class: 'dlg' });
+      var inp = o.input ? h('input', { type: 'text', value: o.input.value || '', 'aria-label': title, maxlength: 30 }) : null;
+      function end(v) { if (done) return; done = true; if (dlg.open) dlg.close(); dlg.remove(); res(v); }
+      dlg.appendChild(h('h2', null, title));
+      if (msg) dlg.appendChild(h('p', { class: 'hint' }, msg));
+      if (inp) dlg.appendChild(h('div', { style: 'margin-top:10px' }, inp));
+      dlg.appendChild(h('div', { class: 'a' },
+        h('button', { class: 'btn', type: 'button', onclick: function () { end(inp ? null : false); } }, 'Batal'),
+        h('button', { class: 'btn ' + (o.danger ? 'bad' : 'pri'), type: 'button', onclick: function () { end(inp ? inp.value : true); } }, o.ok || 'OK')));
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); end(inp ? null : false); });
+      document.body.appendChild(dlg); dlg.showModal(); if (inp) inp.focus();
+    });
+  }
+  function processImage(file, maxW) {
+    return new Promise(function (res, rej) {
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) < 0) return rej(new Error('Format harus JPG, PNG, atau WebP.'));
+      if (file.size > 5 * 1024 * 1024) return rej(new Error('Ukuran file maksimal 5 MB.'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        if (img.width < 200 || img.height < 200) return rej(new Error('Gambar terlalu kecil. Minimal 200 x 200 piksel.'));
+        var sc = Math.min(1, maxW / img.width), c = document.createElement('canvas');
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/webp', 0.8);
+        if (out.indexOf('data:image/webp') !== 0) out = c.toDataURL('image/jpeg', 0.8);
+        res(out);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('File gambar tidak bisa dibaca.')); };
+      img.src = url;
+    });
+  }
+  function download(name, text, mime) {
+    var a = h('a', { href: URL.createObjectURL(new Blob([text], { type: mime })), download: name });
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ---------- router ---------- */
+  var F = { q: '', type: '', status: '' }, SEL = {};
+  var root = $('#app');
+  function route() {
+    var raw = location.hash.replace(/^#\/?/, ''), p = raw.split('?');
+    var parts = p[0].split('/');
+    return { name: parts[0] || 'dashboard', arg: parts[1], q: new URLSearchParams(p[1] || '') };
+  }
+  function counts() {
+    var nr = S.requests.filter(function (r) { return r.status === 'new'; }).length;
+    var np = S.reports.filter(function (r) { return r.status === 'open'; }).length;
+    $('#c-req').textContent = nr || ''; $('#c-rep').textContent = np || '';
+  }
+  function render() {
+    var r = route(), views = { dashboard: vDash, content: vContent, edit: vEdit, requests: vReq, reports: vRep, tags: vTags, data: vData, log: vLog, settings: vSet };
+    $$('#tabs a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === r.name); if (a.dataset.r === r.name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    counts();
+    root.replaceChildren((views[r.name] || vDash)(r));
+    window.scrollTo(0, 0);
+  }
+  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+
+  /* ---------- dashboard ---------- */
+  function vDash() {
+    var live = S.items.filter(function (i) { return !i.deleted; });
+    var c = function (f) { return live.filter(f).length; };
+    var stats = [
+      ['Tayang', c(function (i) { return eff(i) === 'published'; }), '#/content', 'published'],
+      ['Draft', c(function (i) { return eff(i) === 'draft'; }), '#/content', 'draft'],
+      ['Terjadwal', c(function (i) { return eff(i) === 'scheduled'; }), '#/content', 'scheduled'],
+      ['Total konten', live.length, '#/content', '']
+    ];
+    var statEls = stats.map(function (s) { return h('a', { class: 'stat', href: s[2], onclick: function () { F.status = s[3]; F.q = ''; F.type = ''; } }, h('b', null, s[1]), h('span', null, s[0])); });
+    var nr = S.requests.filter(function (r) { return r.status === 'new'; }).length, np = S.reports.filter(function (r) { return r.status === 'open'; }).length;
+    var noThumb = live.filter(function (i) { return eff(i) === 'published' && !i.thumb; }).length;
+    var stale = live.filter(function (i) { return i.links.some(function (l) { return !l.checked || Date.now() - l.checked > 30 * DAY; }); }).length;
+    var todo = [
+      [nr, 'request baru menunggu', '#/requests'], [np, 'laporan link belum ditangani', '#/reports'],
+      [noThumb, 'judul tayang tanpa thumbnail', '#/content'], [stale, 'judul punya link yang belum dicek lebih dari 30 hari', '#/content']
+    ].filter(function (t) { return t[0] > 0; });
+    return h('div', null,
+      h('h1', null, 'Ringkasan'),
+      h('div', { class: 'grid stats' }, statEls),
+      h('div', { class: 'bar', style: 'margin-top:12px' }, h('a', { class: 'btn pri', href: '#/edit/new' }, '+ Tambah konten')),
+      h('div', { class: 'card' }, h('h2', null, 'Perlu perhatian'),
+        todo.length ? todo.map(function (t) { return h('div', { class: 'logrow' }, h('a', { href: t[2] }, h('b', null, t[0]), ' ', t[1])); }) : h('p', { class: 'hint' }, 'Semua beres.')),
+      h('div', { class: 'card' }, h('h2', null, 'Aktivitas terakhir'),
+        S.log.slice(0, 5).map(function (l) { return h('div', { class: 'logrow' }, l.a, h('small', null, fdt(l.t))); })));
+  }
+
+  /* ---------- content list ---------- */
+  function vContent() {
+    var listBox = h('div'), bulkBox = h('div');
+    function visible() {
+      return S.items.filter(function (i) {
+        var st = eff(i);
+        if (F.status === 'trash' ? !i.deleted : i.deleted) return false;
+        if (F.status && F.status !== 'trash' && st !== F.status) return false;
+        if (F.type && i.type !== F.type) return false;
+        if (F.q && (i.title + ' ' + i.tags.join(' ')).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
+        return true;
+      }).sort(function (a, b) { return b.updated - a.updated; });
+    }
+    function bulk() {
+      var ids = Object.keys(SEL).filter(function (k) { return SEL[k]; });
+      bulkBox.replaceChildren();
+      if (!ids.length) return;
+      var trash = F.status === 'trash';
+      bulkBox.appendChild(h('div', { class: 'bulk' }, h('b', null, ids.length + ' dipilih'),
+        trash ? [btn('Pulihkan', function () { setMany(ids, function (i) { i.deleted = false; }, 'Dipulihkan'); }), btn('Hapus permanen', function () { purge(ids); }, 'bad')] :
+          [btn('Tayangkan', function () { setMany(ids, function (i) { i.status = 'published'; i.publishAt = null; }, 'Ditayangkan', true); }),
+           btn('Jadikan draft', function () { setMany(ids, function (i) { i.status = 'draft'; i.publishAt = null; }, 'Dijadikan draft'); }),
+           btn('Ke sampah', function () { setMany(ids, function (i) { i.deleted = true; }, 'Dipindah ke sampah'); }, 'bad')],
+        btn('Batal pilih', function () { SEL = {}; draw(); })));
+    }
+    function btn(t, f, k) { return h('button', { class: 'btn sm ' + (k || ''), type: 'button', onclick: f }, t); }
+    function setMany(ids, fn, msg, needLinks) {
+      var skipped = 0;
+      ids.forEach(function (id) {
+        var it = item(id); if (!it) return;
+        if (needLinks && (!it.links.length || !it.adult)) { skipped++; return; }
+        fn(it); it.updated = Date.now();
+      });
+      logit(msg + ': ' + (ids.length - skipped) + ' judul'); SEL = {}; save(); draw();
+      toast(msg + ' (' + (ids.length - skipped) + ' judul)' + (skipped ? '. ' + skipped + ' dilewati karena belum punya link.' : '.'), skipped ? 'bad' : 'ok');
+    }
+    function purge(ids) {
+      ask('Hapus permanen?', ids.length + ' judul akan hilang selamanya dan tidak bisa dipulihkan.', { ok: 'Hapus permanen', danger: true }).then(function (ok) {
+        if (!ok) return;
+        S.items = S.items.filter(function (i) { return ids.indexOf(i.id) < 0; });
+        S.reports = S.reports.filter(function (r) { return ids.indexOf(r.itemId) < 0; });
+        logit('Hapus permanen ' + ids.length + ' judul'); SEL = {}; save(); draw(); counts(); toast('Dihapus permanen.', 'ok');
+      });
+    }
+    function row(it) {
+      var st = eff(it), trash = it.deleted;
+      var meta = [TYPES[it.type], it.genre, it.links.length + ' link'];
+      if (st === 'scheduled') meta.push('tayang ' + fdt(it.publishAt));
+      var acts = trash ? [btn('Pulihkan', function () { it.deleted = false; it.updated = Date.now(); logit('Dipulihkan: ' + it.title); save(); draw(); toast('Dipulihkan.', 'ok'); }),
+        btn('Hapus permanen', function () { purge([it.id]); }, 'bad')] :
+        [h('a', { class: 'btn sm', href: '#/edit/' + it.id }, 'Edit'),
+         btn('Duplikat', function () {
+           var c = clone(it); c.id = uid(); c.title = it.title + ' (salinan)'; c.slug = slugify(c.title) + '-' + Math.random().toString(36).slice(2, 5); c.status = 'draft'; c.publishAt = null; c.created = c.updated = Date.now();
+           S.items.push(c); logit('Duplikat: ' + it.title); save(); draw(); toast('Salinan dibuat sebagai draft.', 'ok');
+         }),
+         btn('Hapus', function () { it.deleted = true; it.updated = Date.now(); logit('Ke sampah: ' + it.title); save(); draw(); toast('Dipindah ke sampah. Bisa dipulihkan dari filter Sampah.', 'ok'); }, 'bad')];
+      return h('div', { class: 'it' },
+        h('input', { class: 'ck', type: 'checkbox', 'aria-label': 'Pilih ' + it.title, checked: !!SEL[it.id], onchange: function (e) { SEL[it.id] = e.target.checked; bulk(); } }),
+        thumb(it),
+        h('div', { class: 'mid' }, trash ? h('span', { class: 't' }, it.title) : h('a', { class: 't', href: '#/edit/' + it.id }, it.title), h('div', { class: 'm' }, meta.join(' · ')), h('div', null, badge(st))),
+        h('div', { class: 'acts' }, acts));
+    }
+    function draw() {
+      var rows = visible();
+      listBox.replaceChildren(rows.length ? h('div', { class: 'list' }, rows.map(row)) : h('p', { class: 'empty' }, F.status === 'trash' ? 'Sampah kosong.' : 'Tidak ada konten yang cocok.'));
+      bulk();
+    }
+    var sel = function (key, opts) {
+      return h('select', { 'aria-label': key, value: F[key], onchange: function (e) { F[key] = e.target.value; SEL = {}; draw(); } },
+        opts.map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+    };
+    return h('div', null, h('h1', null, 'Konten'),
+      h('div', { class: 'bar' },
+        h('input', { type: 'search', placeholder: 'Cari judul atau tag', 'aria-label': 'Cari', value: F.q, oninput: function (e) { F.q = e.target.value; draw(); } }),
+        sel('type', [['', 'Semua jenis'], ['game', 'Game'], ['video', 'Video'], ['manga', 'Manga']]),
+        sel('status', [['', 'Semua status'], ['published', 'Tayang'], ['draft', 'Draft'], ['scheduled', 'Terjadwal'], ['trash', 'Sampah']]),
+        h('a', { class: 'btn pri', href: '#/edit/new' }, '+ Tambah')),
+      bulkBox, listBox, (function () { draw(); return document.createComment(''); })());
+  }
+
+  /* ---------- add / edit ---------- */
+  function blank(type) {
+    return { id: uid(), type: type, title: '', slug: '', desc: '', genre: '', tags: [], platform: 'PC', version: '', size: '', lang: 'English', dev: '', year: new Date().getFullYear(), chapters: '', mstatus: 'Ongoing', duration: '', status: 'draft', publishAt: null, thumb: null, shots: [], links: [{ label: 'Download', url: '', checked: null }], checksum: '', adult: false, deleted: false, hue: Math.floor(Math.random() * 360), created: Date.now(), updated: Date.now() };
+  }
+  function validate(d) {
+    var e = {}, t = d.title.trim();
+    if (!t) e.title = 'Judul wajib diisi.'; else if (t.length > 120) e.title = 'Judul maksimal 120 karakter.';
+    if (!d.genre) e.genre = 'Pilih genre.';
+    if (d.desc.length > 4000) e.desc = 'Deskripsi maksimal 4000 karakter.';
+    if (d.year !== '' && (d.year < 1980 || d.year > 2100)) e.year = 'Tahun tidak masuk akal.';
+    var filled = 0;
+    d.links.forEach(function (l, i) {
+      if (!l.url.trim()) return; filled++;
+      var m = checkUrl(l.url); if (m) e['link-' + i] = m;
+      else if (l.label.length > 40) e['link-' + i] = 'Nama link maksimal 40 karakter.';
+    });
+    if (d.status !== 'draft' && !filled) e.links = 'Judul yang tayang atau terjadwal harus punya minimal 1 link.';
+    if (d.checksum && !/^[a-f0-9]{64}$/i.test(d.checksum.trim())) e.checksum = 'Checksum SHA-256 harus 64 karakter hex (0-9, a-f).';
+    if (d.status === 'scheduled') {
+      if (!d.publishAt) e.publishAt = 'Isi tanggal dan jam tayang.';
+      else if (d.publishAt <= Date.now()) e.publishAt = 'Waktu tayang harus di masa depan.';
+    }
+    var bw = blockHit([d.title, d.desc, d.tags.join(' ')].join(' '));
+    if (bw) e.adult = 'Terdeteksi kata "' + bw + '" yang mengindikasikan karakter di bawah umur. Konten seperti itu tidak boleh ditambahkan.';
+    else if (!d.adult) e.adult = 'Centang konfirmasi 18+ dulu.';
+    return e;
+  }
+  function findDup(d) {
+    var n = norm(d.title), urls = d.links.map(function (l) { return l.url.trim(); }).filter(Boolean), hit = null;
+    S.items.forEach(function (i) {
+      if (hit || i.id === d.id || i.deleted) return;
+      if (n && norm(i.title) === n) hit = { it: i, why: 'judulnya sama' };
+      else if (i.links.some(function (l) { return urls.indexOf(l.url) > -1; })) hit = { it: i, why: 'linknya sama' };
+    });
+    return hit;
+  }
+  function vEdit(r) {
+    var isNew = r.arg === 'new' || !r.arg, src = isNew ? null : item(r.arg);
+    if (!isNew && !src) return h('p', { class: 'empty' }, 'Konten tidak ditemukan.');
+    var d = isNew ? blank(r.q.get('type') in TYPES ? r.q.get('type') : 'game') : clone(src);
+    if (isNew && r.q.get('title')) d.title = r.q.get('title').slice(0, 120);
+    if (isNew && r.q.get('req')) d.fromReq = r.q.get('req');
+    var errsBox = h('div', { class: 'errs', role: 'alert', hidden: true }), warnBox = h('div', { class: 'warnb', hidden: true });
+    function err(k) { return h('div', { class: 'err', id: 'e-' + k, hidden: true }); }
+    function field(label, input, key, hint) { return h('label', { class: 'f' }, h('span', { class: 'l' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null, err(key)); }
+    function tin(key, max, ph, type) {
+      return h('input', { type: type || 'text', value: d[key] == null ? '' : d[key], maxlength: max, placeholder: ph || '', oninput: function (e) { d[key] = type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value; } });
+    }
+    function setErr(k, m) { var el = $('#e-' + k, root); if (el) { el.textContent = m || ''; el.hidden = !m; } }
+
+    /* basic */
+    var typeSel = h('select', { value: d.type, onchange: function (e) { d.type = e.target.value; drawInfo(); drawThumb(); } }, Object.keys(TYPES).map(function (k) { return h('option', { value: k }, TYPES[k]); }));
+    var genreSel = h('select', { value: d.genre, onchange: function (e) { d.genre = e.target.value; } }, h('option', { value: '' }, 'Pilih genre'), GENRES.map(function (g) { return h('option', { value: g }, g); }));
+    var descTa = h('textarea', { maxlength: 4100, oninput: function (e) { d.desc = e.target.value; }, value: d.desc });
+
+    /* tags */
+    var tagBox = h('div'), tagIn = h('input', { type: 'text', list: 'taglist', maxlength: 30, placeholder: 'Ketik tag lalu tekan Enter' });
+    function addTag(v) {
+      v = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return;
+      var known = S.tags.filter(function (t) { return t.toLowerCase() === v.toLowerCase(); })[0]; if (known) v = known;
+      if (d.tags.some(function (t) { return t.toLowerCase() === v.toLowerCase(); })) return;
+      if (d.tags.length >= 12) { setErr('tags', 'Maksimal 12 tag.'); return; }
+      setErr('tags', ''); d.tags.push(v); drawTags();
+    }
+    function drawTags() {
+      tagBox.replaceChildren(h('div', { class: 'chips' }, d.tags.map(function (t, i) { return h('span', { class: 'chip' }, t, h('button', { type: 'button', 'aria-label': 'Hapus tag ' + t, onclick: function () { d.tags.splice(i, 1); drawTags(); } }, '\u00d7')); })));
+    }
+    tagIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(tagIn.value); tagIn.value = ''; } });
+    tagIn.addEventListener('blur', function () { addTag(tagIn.value); tagIn.value = ''; });
+
+    /* extra info by type */
+    var infoBox = h('div', { class: 'card' });
+    function drawInfo() {
+      var lbl = d.type === 'manga' ? 'Penulis' : d.type === 'video' ? 'Studio' : 'Developer';
+      var parts = [h('h2', null, 'Info tambahan'), h('div', { class: 'row2' }, field(lbl, tin('dev', 80), 'dev'), field('Tahun rilis', tin('year', 4, '', 'number'), 'year'))];
+      if (d.type === 'game') parts.push(h('div', { class: 'row2' }, field('Platform', tin('platform', 40, 'PC, Android'), 'platform'), field('Versi', tin('version', 20, '0.9'), 'version')), h('div', { class: 'row2' }, field('Ukuran file', tin('size', 20, '1.2 GB'), 'size'), field('Bahasa', tin('lang', 30), 'lang')));
+      if (d.type === 'video') parts.push(h('div', { class: 'row2' }, field('Durasi', tin('duration', 10, '18:40'), 'duration'), field('Bahasa', tin('lang', 30), 'lang')));
+      if (d.type === 'manga') parts.push(h('div', { class: 'row2' }, field('Jumlah chapter', tin('chapters', 4, '', 'number'), 'chapters', 'Hanya info. Manga tidak dibaca di situs.'),
+        field('Status', h('select', { value: d.mstatus, onchange: function (e) { d.mstatus = e.target.value; } }, h('option', null, 'Ongoing'), h('option', null, 'Completed')), 'mstatus')));
+      infoBox.replaceChildren.apply(infoBox, parts);
+    }
+
+    /* thumbnail */
+    var thumbBox = h('div', { class: 'card' }), shotBox = h('div', { class: 'card' });
+    function pick(file, cb) {
+      if (!file) return;
+      processImage(file, cb.w).then(function (u) { setErr(cb.key, ''); cb.ok(u); }).catch(function (x) { setErr(cb.key, x.message); });
+    }
+    function dropZone(multi, onFiles, label) {
+      var inp = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: multi, 'aria-label': label, onchange: function (e) { onFiles([].slice.call(e.target.files)); e.target.value = ''; } });
+      var z = h('label', { class: 'drop' }, inp, h('b', null, label), h('span', { class: 'hint' }, 'JPG, PNG, atau WebP, maks 5 MB'));
+      ['dragenter', 'dragover'].forEach(function (n) { z.addEventListener(n, function (e) { e.preventDefault(); z.classList.add('over'); }); });
+      ['dragleave', 'drop'].forEach(function (n) { z.addEventListener(n, function (e) { e.preventDefault(); z.classList.remove('over'); }); });
+      z.addEventListener('drop', function (e) { onFiles([].slice.call(e.dataTransfer.files)); });
+      return z;
+    }
+    function drawThumb() {
+      var ratio = d.type === 'video' ? '16:9 (lebar)' : '3:4 (tegak)';
+      thumbBox.replaceChildren(h('h2', null, 'Thumbnail'),
+        d.thumb ? h('div', { class: 'prev' }, h('img', { src: d.thumb, alt: 'Pratinjau thumbnail' }), h('div', null,
+          h('p', { class: 'hint' }, 'Sudah terpasang.'), h('div', { class: 'bar', style: 'margin-top:8px' }, h('button', { class: 'btn sm bad', type: 'button', onclick: function () { d.thumb = null; drawThumb(); } }, 'Hapus gambar')))) : null,
+        dropZone(false, function (fs) { pick(fs[0], { w: 480, key: 'thumb', ok: function (u) { d.thumb = u; drawThumb(); } }); }, d.thumb ? 'Ganti thumbnail' : 'Pilih atau tarik gambar ke sini'),
+        h('div', { class: 'hint' }, 'Saran rasio ' + ratio + '. Gambar dikecilkan otomatis dan data tersembunyi (EXIF) dibuang.'), err('thumb'));
+    }
+    function drawShots() {
+      shotBox.replaceChildren(h('h2', null, 'Screenshot (opsional)'),
+        d.shots.length ? h('div', { class: 'shots' }, d.shots.map(function (s, i) { return h('div', { class: 'shot' }, h('img', { src: s, alt: 'Screenshot ' + (i + 1) }), h('button', { type: 'button', 'aria-label': 'Hapus screenshot ' + (i + 1), onclick: function () { d.shots.splice(i, 1); drawShots(); } }, '\u00d7')); })) : null,
+        d.shots.length < 6 ? dropZone(true, function (fs) {
+          fs.slice(0, 6 - d.shots.length).forEach(function (f) { pick(f, { w: 800, key: 'shots', ok: function (u) { if (d.shots.length < 6) { d.shots.push(u); drawShots(); } } }); });
+        }, 'Tambah screenshot') : h('p', { class: 'hint' }, 'Maksimal 6 screenshot.'), err('shots'));
+    }
+
+    /* links */
+    var linkBox = h('div');
+    function drawLinks() {
+      linkBox.replaceChildren.apply(linkBox, d.links.map(function (l, i) {
+        return h('div', { class: 'lk' }, h('div', { class: 'r' },
+          h('input', { type: 'text', value: l.label, maxlength: 40, 'aria-label': 'Nama link ' + (i + 1), placeholder: 'Nama (mis. Mirror 1)', oninput: function (e) { l.label = e.target.value; } }),
+          h('input', { type: 'url', value: l.url, 'aria-label': 'Alamat link ' + (i + 1), placeholder: 'https://safelinku.com/...', oninput: function (e) { l.url = e.target.value; } })),
+          h('div', { class: 'err', id: 'e-link-' + i, hidden: true }),
+          h('div', { class: 'a' },
+            h('button', { class: 'btn sm', type: 'button', disabled: i === 0, onclick: function () { d.links.splice(i - 1, 0, d.links.splice(i, 1)[0]); drawLinks(); } }, 'Naik'),
+            h('button', { class: 'btn sm', type: 'button', disabled: i === d.links.length - 1, onclick: function () { d.links.splice(i + 1, 0, d.links.splice(i, 1)[0]); drawLinks(); } }, 'Turun'),
+            h('button', { class: 'btn sm', type: 'button', onclick: function () { l.checked = Date.now(); drawLinks(); } }, 'Tandai sudah dicek'),
+            h('span', { class: 'hint' }, l.checked ? 'Dicek ' + fd(l.checked) : 'Belum pernah dicek'),
+            h('button', { class: 'btn sm bad', type: 'button', onclick: function () { d.links.splice(i, 1); if (!d.links.length) d.links.push({ label: 'Download', url: '', checked: null }); drawLinks(); } }, 'Hapus')));
+      }));
+    }
+
+    /* status */
+    var whenBox = h('div', { hidden: d.status !== 'scheduled' });
+    var whenIn = h('input', { type: 'datetime-local', value: d.publishAt ? toInput(d.publishAt) : '', 'aria-label': 'Waktu tayang', onchange: function (e) { d.publishAt = e.target.value ? new Date(e.target.value).getTime() : null; } });
+    whenBox.appendChild(field('Tayang pada', whenIn, 'publishAt'));
+    var statSel = h('select', { value: d.status, onchange: function (e) { d.status = e.target.value; whenBox.hidden = d.status !== 'scheduled'; } },
+      h('option', { value: 'draft' }, 'Draft (belum tayang)'), h('option', { value: 'published' }, 'Tayang sekarang'), h('option', { value: 'scheduled' }, 'Terjadwal'));
+    var adultCk = h('input', { type: 'checkbox', checked: d.adult, id: 'adult', onchange: function (e) { d.adult = e.target.checked; } });
+
+    function showErrors(e) {
+      $$('.err', root).forEach(function (x) { x.hidden = true; x.textContent = ''; });
+      var keys = Object.keys(e);
+      Object.keys(e).forEach(function (k) { setErr(k, e[k]); });
+      errsBox.hidden = !keys.length;
+      errsBox.textContent = keys.length ? 'Ada ' + keys.length + ' isian yang perlu diperbaiki. Lihat pesan merah di bawah isian.' : '';
+      if (keys.length) { var f = $('#e-' + keys[0], root); if (f) f.scrollIntoView({ block: 'center' }); }
+    }
+    function commit() {
+      var out = clone(d); delete out.fromReq;
+      out.title = out.title.trim(); out.links = out.links.filter(function (l) { return l.url.trim(); }).map(function (l) { return { label: l.label.trim() || 'Download', url: l.url.trim(), checked: l.checked }; });
+      out.checksum = out.checksum.trim().toLowerCase(); out.updated = Date.now();
+      if (out.status !== 'scheduled') out.publishAt = null;
+      var base = slugify(out.title), slug = base, n = 2;
+      while (S.items.some(function (i) { return i.id !== out.id && i.slug === slug; })) slug = base + '-' + n++;
+      out.slug = slug;
+      var backup = JSON.stringify(S), idx = S.items.map(function (i) { return i.id; }).indexOf(out.id);
+      if (idx > -1) S.items[idx] = out; else S.items.push(out);
+      out.tags.forEach(function (t) { if (S.tags.indexOf(t) < 0) S.tags.push(t); });
+      S.tags.sort();
+      if (d.fromReq) S.requests.forEach(function (r) { if (r.id === d.fromReq) r.status = 'done'; });
+      logit((idx > -1 ? 'Ubah: ' : 'Tambah: ') + out.title + ' (' + STAT[out.status] + ')');
+      if (!save()) { S = JSON.parse(backup); return; }
+      toast('Tersimpan.', 'ok'); go('#/content');
+    }
+    function submit(force) {
+      warnBox.hidden = true;
+      var e = validate(d); showErrors(e);
+      if (Object.keys(e).length) return;
+      var dup = findDup(d);
+      if (dup && !force) {
+        warnBox.replaceChildren('Mirip dengan "' + dup.it.title + '" (' + dup.why + '). Pastikan ini bukan duplikat. ',
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { submit(true); } }, 'Simpan tetap'));
+        warnBox.hidden = false; warnBox.scrollIntoView({ block: 'center' }); return;
+      }
+      commit();
+    }
+
+    drawInfo(); drawThumb(); drawShots(); drawLinks(); drawTags();
+    var main = h('div', null,
+      h('div', { class: 'card' }, h('h2', null, 'Info dasar'),
+        field('Jenis', typeSel, 'type'), field('Judul', tin('title', 130, 'Judul konten'), 'title'), field('Genre', genreSel, 'genre'),
+        field('Deskripsi', descTa, 'desc'),
+        h('label', { class: 'f' }, h('span', { class: 'l' }, 'Tag'), tagBox, tagIn, h('datalist', { id: 'taglist' }, S.tags.map(function (t) { return h('option', { value: t }); })), err('tags'))),
+      infoBox,
+      h('div', { class: 'card' }, h('h2', null, 'Link download'),
+        h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Hanya link https. Urutan dari atas ke bawah yang tampil di situs. Isi lebih dari satu kalau ada mirror.'),
+        linkBox, err('links'),
+        h('button', { class: 'btn sm', type: 'button', onclick: function () { d.links.push({ label: 'Mirror ' + d.links.length, url: '', checked: null }); drawLinks(); } }, '+ Tambah link'),
+        h('div', { style: 'margin-top:12px' }, field('Checksum SHA-256 (opsional)', tin('checksum', 64, '64 karakter hex'), 'checksum', 'Membantu pengunduh memastikan file tidak rusak atau diganti.'))));
+    var side = h('div', null, thumbBox, shotBox,
+      h('div', { class: 'card' }, h('h2', null, 'Status'), field('Tampilkan sebagai', statSel, 'status'), whenBox),
+      h('div', { class: 'card' }, h('h2', null, 'Konfirmasi'),
+        h('label', { class: 'chk', for: 'adult' }, adultCk, h('span', null, 'Saya memastikan semua karakter dan orang di konten ini berusia 18 tahun ke atas, dan saya berhak membagikan link ini.')), err('adult')));
+    return h('div', null, h('h1', null, isNew ? 'Tambah konten' : 'Edit konten'),
+      d.fromReq ? h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Dari request. Request akan ditandai selesai setelah disimpan.') : null,
+      errsBox, warnBox,
+      h('div', { class: 'formgrid' }, main, side),
+      h('div', { class: 'sticky' }, h('a', { class: 'btn', href: '#/content' }, 'Batal'), h('button', { class: 'btn pri', type: 'button', onclick: function () { submit(false); } }, 'Simpan')));
+  }
+
+  /* ---------- requests ---------- */
+  function vReq() {
+    var box = h('div'), flt = 'new';
+    function draw() {
+      var rows = S.requests.filter(function (r) { return r.status === flt; }).sort(function (a, b) { return b.date - a.date; });
+      box.replaceChildren(rows.length ? h('div', { class: 'list' }, rows.map(function (r) {
+        var href = r.ref ? safeHref(r.ref) : '';
+        return h('div', { class: 'it', style: 'align-items:flex-start' }, h('div', { class: 'mid' },
+          h('span', { class: 't', style: 'white-space:normal' }, r.title), h('div', { class: 'm' }, TYPES[r.type] + ' · ' + fd(r.date)),
+          r.ref ? h('div', { class: 'm' }, 'Referensi: ', href ? h('a', { href: href, target: '_blank', rel: 'noopener noreferrer' }, r.ref) : h('span', null, r.ref + ' (tidak aman, tidak dijadikan link)')) : null,
+          r.note ? h('div', { class: 'm' }, r.note) : null,
+          h('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:8px' },
+            r.status === 'new' ? [h('a', { class: 'btn sm pri', href: '#/edit/new?title=' + encodeURIComponent(r.title) + '&type=' + r.type + '&req=' + r.id }, 'Buat konten'),
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'done'); } }, 'Tandai selesai'),
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'rejected'); } }, 'Tolak')] :
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'new'); } }, 'Buka lagi'),
+            h('button', { class: 'btn sm bad', type: 'button', onclick: function () { ask('Hapus request?', r.title, { ok: 'Hapus', danger: true }).then(function (ok) { if (!ok) return; S.requests = S.requests.filter(function (x) { return x !== r; }); logit('Hapus request: ' + r.title); save(); counts(); draw(); }); } }, 'Hapus'))));
+      })) : h('p', { class: 'empty' }, 'Tidak ada request di sini.'));
+    }
+    function set(r, st) { r.status = st; logit('Request "' + r.title + '": ' + st); save(); counts(); draw(); }
+    var s = h('select', { 'aria-label': 'Filter request', onchange: function (e) { flt = e.target.value; draw(); } }, h('option', { value: 'new' }, 'Baru'), h('option', { value: 'done' }, 'Selesai'), h('option', { value: 'rejected' }, 'Ditolak'));
+    draw();
+    return h('div', null, h('h1', null, 'Request dari pengunjung'), h('div', { class: 'bar' }, s), box);
+  }
+
+  /* ---------- link reports ---------- */
+  function vRep() {
+    var box = h('div'), flt = 'open';
+    function draw() {
+      var rows = S.reports.filter(function (r) { return r.status === flt; }).sort(function (a, b) { return b.date - a.date; });
+      box.replaceChildren(rows.length ? h('div', { class: 'list' }, rows.map(function (r) {
+        var it = item(r.itemId);
+        return h('div', { class: 'it', style: 'align-items:flex-start' }, h('div', { class: 'mid' },
+          it ? h('a', { class: 't', style: 'white-space:normal', href: '#/edit/' + it.id }, it.title) : h('span', { class: 't' }, 'Judul sudah dihapus'),
+          h('div', { class: 'm' }, REASONS[r.reason] + ' · ' + r.count + ' laporan · terakhir ' + fd(r.date)),
+          h('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:8px' },
+            it ? h('a', { class: 'btn sm pri', href: '#/edit/' + it.id }, 'Perbaiki link') : null,
+            r.status === 'open' ? [h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'fixed'); } }, 'Tandai selesai'), h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'ignored'); } }, 'Abaikan')] :
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { set(r, 'open'); } }, 'Buka lagi'))));
+      })) : h('p', { class: 'empty' }, 'Tidak ada laporan di sini.'));
+    }
+    function set(r, st) { r.status = st; logit('Laporan link: ' + st); save(); counts(); draw(); }
+    var s = h('select', { 'aria-label': 'Filter laporan', onchange: function (e) { flt = e.target.value; draw(); } }, h('option', { value: 'open' }, 'Belum ditangani'), h('option', { value: 'fixed' }, 'Selesai'), h('option', { value: 'ignored' }, 'Diabaikan'));
+    draw();
+    return h('div', null, h('h1', null, 'Laporan link rusak'), h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Laporan ganda untuk link yang sama digabung jadi satu baris.'), h('div', { class: 'bar' }, s), box);
+  }
+
+  /* ---------- tags ---------- */
+  function vTags() {
+    var box = h('div'), inp = h('input', { type: 'text', maxlength: 30, placeholder: 'Tag baru', 'aria-label': 'Tag baru' });
+    function cnt(t) { return S.items.filter(function (i) { return !i.deleted && i.tags.indexOf(t) > -1; }).length; }
+    function draw() {
+      box.replaceChildren(S.tags.length ? h('div', { class: 'list' }, S.tags.map(function (t) {
+        return h('div', { class: 'it' }, h('div', { class: 'mid' }, h('span', { class: 't' }, t), h('span', { class: 'm' }, cnt(t) + ' judul')),
+          h('div', { class: 'acts' },
+            h('button', { class: 'btn sm', type: 'button', onclick: function () { ask('Ubah nama tag', 'Kalau namanya sudah ada, kedua tag digabung.', { input: { value: t }, ok: 'Simpan' }).then(function (v) { if (v == null) return; rename(t, v); }); } }, 'Ubah nama'),
+            h('button', { class: 'btn sm bad', type: 'button', onclick: function () { ask('Hapus tag "' + t + '"?', 'Tag dilepas dari ' + cnt(t) + ' judul.', { ok: 'Hapus', danger: true }).then(function (ok) { if (!ok) return; S.items.forEach(function (i) { i.tags = i.tags.filter(function (x) { return x !== t; }); }); S.tags = S.tags.filter(function (x) { return x !== t; }); logit('Hapus tag: ' + t); save(); draw(); }); } }, 'Hapus')));
+      })) : h('p', { class: 'empty' }, 'Belum ada tag.'));
+    }
+    function rename(t, v) {
+      v = v.replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return toast('Nama tag tidak boleh kosong.', 'bad');
+      var ex = S.tags.filter(function (x) { return x.toLowerCase() === v.toLowerCase() && x !== t; })[0]; if (ex) v = ex;
+      S.items.forEach(function (i) { i.tags = i.tags.map(function (x) { return x === t ? v : x; }).filter(function (x, k, a) { return a.indexOf(x) === k; }); });
+      S.tags = S.tags.filter(function (x) { return x !== t; }); if (S.tags.indexOf(v) < 0) S.tags.push(v); S.tags.sort();
+      logit('Ubah tag: ' + t + ' jadi ' + v); save(); draw();
+    }
+    function add() {
+      var v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return toast('Isi nama tag dulu.', 'bad');
+      if (S.tags.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) return toast('Tag itu sudah ada.', 'bad');
+      S.tags.push(v); S.tags.sort(); logit('Tambah tag: ' + v); save(); inp.value = ''; draw();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    draw();
+    return h('div', null, h('h1', null, 'Tag'), h('div', { class: 'bar' }, inp, h('button', { class: 'btn pri', type: 'button', onclick: add }, 'Tambah')), box);
+  }
+
+  /* ---------- data: export / import ---------- */
+  function csvCell(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+  function cleanItem(o) {
+    if (!o || typeof o !== 'object' || !TYPES[o.type] || typeof o.title !== 'string' || !o.title.trim() || o.title.length > 120) return null;
+    var b = blank(o.type);
+    ['title', 'desc', 'genre', 'platform', 'version', 'size', 'lang', 'dev', 'duration', 'mstatus', 'checksum'].forEach(function (k) { if (typeof o[k] === 'string') b[k] = o[k].slice(0, k === 'desc' ? 4000 : 120); });
+    b.title = b.title.trim(); b.year = Number(o.year) || ''; b.chapters = Number(o.chapters) || '';
+    b.tags = Array.isArray(o.tags) ? o.tags.filter(function (t) { return typeof t === 'string'; }).map(function (t) { return t.slice(0, 30); }).slice(0, 12) : [];
+    b.links = (Array.isArray(o.links) ? o.links : []).filter(function (l) { return l && typeof l.url === 'string' && !checkUrl(l.url); }).map(function (l) { return { label: String(l.label || 'Download').slice(0, 40), url: l.url.trim(), checked: Number(l.checked) || null }; });
+    var okImg = function (s) { return typeof s === 'string' && /^data:image\/(webp|jpeg|png);base64,[a-z0-9+\/=]+$/i.test(s); };
+    b.thumb = okImg(o.thumb) ? o.thumb : null; b.shots = (Array.isArray(o.shots) ? o.shots : []).filter(okImg).slice(0, 6);
+    b.status = ['draft', 'published', 'scheduled'].indexOf(o.status) > -1 ? o.status : 'draft';
+    b.publishAt = b.status === 'scheduled' ? Number(o.publishAt) || null : null; if (b.status === 'scheduled' && !b.publishAt) b.status = 'draft';
+    if (b.status !== 'draft' && !b.links.length) b.status = 'draft';
+    b.adult = o.adult === true; if (!b.adult) b.status = 'draft';
+    if (blockHit(b.title + ' ' + b.desc + ' ' + b.tags.join(' '))) return null;
+    b.slug = slugify(b.title); return b;
+  }
+  function vData() {
+    var out = h('div');
+    function pickFile(e) {
+      var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (f.size > 20 * 1024 * 1024) return toast('File terlalu besar (maks 20 MB).', 'bad');
+      var rd = new FileReader();
+      rd.onload = function () {
+        var data; try { data = JSON.parse(rd.result); } catch (x) { return toast('File bukan JSON yang valid.', 'bad'); }
+        var arr = Array.isArray(data) ? data : (data && data.items);
+        if (!Array.isArray(arr)) return toast('Format tidak dikenali. Pakai file hasil Ekspor JSON.', 'bad');
+        var add = [], skip = 0;
+        arr.forEach(function (o) {
+          var c = cleanItem(o);
+          if (!c || S.items.some(function (i) { return norm(i.title) === norm(c.title) && i.type === c.type; }) || add.some(function (i) { return norm(i.title) === norm(c.title) && i.type === c.type; })) { skip++; return; }
+          add.push(c);
+        });
+        out.replaceChildren(h('div', { class: 'card' }, h('h2', null, 'Pratinjau impor'),
+          h('p', null, add.length + ' judul baru akan ditambahkan, ' + skip + ' dilewati (duplikat, format salah, atau terdeteksi melanggar aturan).'),
+          h('div', { class: 'bar', style: 'margin-top:10px' },
+            h('button', { class: 'btn pri', type: 'button', disabled: !add.length, onclick: function () { var bk = JSON.stringify(S); S.items = S.items.concat(add); add.forEach(function (i) { i.tags.forEach(function (t) { if (S.tags.indexOf(t) < 0) S.tags.push(t); }); }); logit('Impor ' + add.length + ' judul'); if (!save()) { S = JSON.parse(bk); return; } toast('Impor selesai.', 'ok'); go('#/content'); } }, 'Impor sekarang'),
+            h('button', { class: 'btn', type: 'button', onclick: function () { out.replaceChildren(); } }, 'Batal'))));
+      };
+      rd.readAsText(f);
+    }
+    return h('div', null, h('h1', null, 'Data'),
+      h('div', { class: 'card' }, h('h2', null, 'Cadangan'), h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Simpan cadangan sebelum menghapus banyak data. File JSON memuat semua konten, termasuk gambar.'),
+        h('div', { class: 'bar' },
+          h('button', { class: 'btn', type: 'button', onclick: function () { download('lust-konten-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ version: 1, items: S.items.filter(function (i) { return !i.deleted; }) }, null, 1), 'application/json'); } }, 'Ekspor JSON'),
+          h('button', { class: 'btn', type: 'button', onclick: function () {
+            var head = ['id', 'jenis', 'judul', 'genre', 'status', 'tag', 'link', 'diubah'];
+            var rows = S.items.filter(function (i) { return !i.deleted; }).map(function (i) { return [i.id, i.type, i.title, i.genre, eff(i), i.tags.join(';'), i.links.map(function (l) { return l.url; }).join(' '), new Date(i.updated).toISOString()].map(csvCell).join(','); });
+            download('lust-konten-' + new Date().toISOString().slice(0, 10) + '.csv', [head.join(',')].concat(rows).join('\n'), 'text/csv');
+          } }, 'Ekspor CSV'))),
+      h('div', { class: 'card' }, h('h2', null, 'Impor'), h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Pilih file JSON hasil ekspor. Isinya diperiksa dulu dan kamu bisa lihat pratinjau sebelum disimpan.'),
+        h('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'File impor JSON', onchange: pickFile }), out),
+      h('div', { class: 'card' }, h('h2', null, 'Atur ulang demo'), h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Mengembalikan semua data demo ke awal. Data yang kamu buat hilang.'),
+        h('button', { class: 'btn bad', type: 'button', onclick: function () { ask('Atur ulang semua data demo?', 'Ekspor JSON dulu kalau masih perlu.', { ok: 'Atur ulang', danger: true }).then(function (ok) { if (!ok) return; try { localStorage.removeItem(KEY); } catch (e) {} S = seed(); SEL = {}; toast('Data demo dikembalikan.', 'ok'); go('#/dashboard'); }); } }, 'Atur ulang')));
+  }
+
+  /* ---------- log & settings ---------- */
+  function vLog() {
+    return h('div', null, h('h1', null, 'Riwayat aktivitas'), h('div', { class: 'card' }, S.log.length ? S.log.map(function (l) { return h('div', { class: 'logrow' }, l.a, h('small', null, fdt(l.t))); }) : h('p', { class: 'hint' }, 'Belum ada aktivitas.')));
+  }
+  function vSet() {
+    var st = S.settings, site = h('input', { type: 'text', maxlength: 40, value: st.site }), ann = h('input', { type: 'text', maxlength: 160, value: st.announce, placeholder: 'Contoh: Maintenance Minggu malam' });
+    var annOn = h('input', { type: 'checkbox', checked: st.announceOn, id: 's-ann' }), mnt = h('input', { type: 'checkbox', checked: st.maintenance, id: 's-mnt' });
+    var dom = h('textarea', { 'aria-label': 'Domain link yang diizinkan', value: st.allowed.join('\n') }), blk = h('textarea', { 'aria-label': 'Kata yang diblokir', value: st.block.join('\n') });
+    var e1 = h('div', { class: 'err', hidden: true });
+    return h('div', null, h('h1', null, 'Pengaturan'),
+      h('div', { class: 'card' }, h('label', { class: 'f' }, h('span', { class: 'l' }, 'Nama situs'), site),
+        h('label', { class: 'f' }, h('span', { class: 'l' }, 'Pengumuman di atas situs'), ann),
+        h('label', { class: 'chk', for: 's-ann' }, annOn, h('span', null, 'Tampilkan pengumuman')),
+        h('label', { class: 'chk', for: 's-mnt' }, mnt, h('span', null, 'Mode perawatan (pengunjung melihat halaman "segera kembali")'))),
+      h('div', { class: 'card' }, h('h2', null, 'Domain link yang diizinkan'), h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Satu domain per baris. Link di luar daftar ini ditolak saat menyimpan. Kosongkan untuk mengizinkan semua domain https.'), dom, e1),
+      h('div', { class: 'card' }, h('h2', null, 'Kata yang memblokir penambahan konten'), h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Satu kata per baris. Judul, deskripsi, atau tag yang memuat kata ini ditolak. Ini hanya alat bantu, bukan pengganti pemeriksaan manual.'), blk),
+      h('button', { class: 'btn pri', type: 'button', onclick: function () {
+        var ds = dom.value.split('\n').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean), bad = ds.filter(function (x) { return !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(x); });
+        if (bad.length) { e1.textContent = 'Domain tidak valid: ' + bad[0]; e1.hidden = false; return; }
+        e1.hidden = true; st.site = site.value.trim() || 'Lust'; st.announce = ann.value.trim(); st.announceOn = annOn.checked; st.maintenance = mnt.checked;
+        st.allowed = ds; st.block = blk.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        logit('Pengaturan disimpan'); if (save()) toast('Pengaturan tersimpan.', 'ok');
+      } }, 'Simpan pengaturan'));
+  }
+
+  load();
+  window.addEventListener('hashchange', render);
+  render();
+})();

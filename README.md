@@ -12,6 +12,9 @@ Katalog video, game, dan manga dewasa (**18+**) bertema kelinci. Sebelumnya bern
 | `docs/REBRAND-LUST.md` | Prompt lengkap untuk membangun ulang web (sumber utama kerja AI). |
 | `docs/BRAND.md` | Nama, tagline, palet, tipografi, logo. |
 | `docs/AUTH.md` | Aturan login dan password kuat. |
+| `docs/ADMIN.md` | Spesifikasi halaman admin (untuk AI coding) + tutorial pemilik. |
+| `docs/admin-schema.sql` | USULAN skema database admin. Jangan dijalankan buta. |
+| `prototype/admin.html` | Prototipe halaman admin (data demo di browser). Buka `/admin.html`. |
 | `docs/SECURITY.md` | Panduan keamanan dan checklist sebelum rilis. |
 | `docs/FEATURES.md` | Daftar ide fitur berikutnya. |
 | `docs/screenshots/` | Tangkapan layar prototipe (HP 390px dan desktop). |

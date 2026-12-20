@@ -294,3 +294,7 @@ Keamanan diutamakan di atas kecepatan dan tampilan. Baca `AGENTS.md` (bagian Kea
 - Password mengikuti `docs/AUTH.md`.
 - Tidak boleh ada konten, data contoh, atau maskot yang menampilkan anak di bawah umur, termasuk karakter yang digambarkan seperti anak-anak.
 - Tambahkan ke laporan akhir: daftar celah yang ditemukan atau belum ditutup, dan hasil checklist di akhir `docs/SECURITY.md`.
+
+## 12. Halaman admin
+
+Bangun halaman admin sesuai `docs/ADMIN.md` (acuan visual dan alur: `prototype/admin.html`, screenshot di `docs/screenshots/admin-*.png`). Pemilik bukan programmer, jadi tambah/ubah konten, upload thumbnail, dan pasang link semuanya harus bisa lewat web. Kerjakan setelah semua halaman publik selesai, per tahap di bagian 8 dokumen itu. Jangan menjalankan migrasi database tanpa persetujuan pemilik. Aturan Tetap #1 berlaku di admin juga.

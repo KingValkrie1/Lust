@@ -41,6 +41,15 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 - Jangan menambah pelacak pihak ketiga.
 - Kalau menemukan celah, laporkan di hasil kerja dengan jelas, jangan disembunyikan.
 
+## Halaman admin (detail di `docs/ADMIN.md`)
+
+- Pemilik bukan programmer: semua kerja rutin (tambah konten, upload thumbnail, pasang link) harus bisa lewat `/admin`. Bahasa Indonesia sederhana, mobile dulu.
+- Cek admin di server di setiap halaman dan API. Non-admin dapat 404. Admin wajib 2FA.
+- Upload gambar: validasi magic bytes di server, re-encode dengan sharp, nama acak, tanpa SVG.
+- Link hanya https dan harus lolos daftar domain yang diizinkan. Konfirmasi 18+ wajib. Penjaga kata pemblokir wajib ada.
+- Hapus = ke sampah 30 hari. Semua perubahan masuk audit log.
+- `docs/admin-schema.sql` hanya USULAN. Jangan jalankan migrasi tanpa persetujuan pemilik.
+
 ## Brand singkat
 
 Nama **Lust**, tagline "Koleksi after dark.", palet hitam #0D0B10 + crimson #C2185B + emas #F1D9A8 / #FFC34D. Lengkapnya di `docs/BRAND.md`.
