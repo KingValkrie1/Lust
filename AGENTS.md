@@ -21,6 +21,7 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 7. Jangan install dependensi baru kecuali benar-benar perlu. Lingkungan: Ubuntu proot-distro di Termux, RAM terbatas. Tanpa three.js atau GSAP.
 8. Jalankan `npm run lint` dan `npm run build` di akhir setiap fase dan perbaiki semua error.
 9. Jangan klaim sesuatu berfungsi kalau belum dijalankan atau diuji. Laporkan jujur apa yang belum teruji.
+10. Jangan menambahkan fitur "lapor link rusak" (tombol laporan di download atau daftar link mati di admin). Keputusan pemilik.
 
 ## Brand singkat
 
