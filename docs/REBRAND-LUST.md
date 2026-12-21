@@ -298,3 +298,7 @@ Keamanan diutamakan di atas kecepatan dan tampilan. Baca `AGENTS.md` (bagian Kea
 ## 12. Halaman admin
 
 Bangun halaman admin sesuai `docs/ADMIN.md` (acuan visual dan alur: `prototype/admin.html`, screenshot di `docs/screenshots/admin-*.png`). Pemilik bukan programmer, jadi tambah/ubah konten, upload thumbnail, dan pasang link semuanya harus bisa lewat web. Kerjakan setelah semua halaman publik selesai, per tahap di bagian 8 dokumen itu. Jangan menjalankan migrasi database tanpa persetujuan pemilik. Aturan Tetap #1 berlaku di admin juga.
+
+## 13. Pengerasan keamanan
+
+Terapkan `docs/HARDENING.md` dan pasang `security-kit/` sebelum situs dipublikasikan. Keamanan mengalahkan kecepatan dan tampilan. Jangan meminta atau menyentuh rahasia (kunci, token, .env). Laporkan celah yang belum tertutup.

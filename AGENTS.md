@@ -41,6 +41,14 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 - Jangan menambah pelacak pihak ketiga.
 - Kalau menemukan celah, laporkan di hasil kerja dengan jelas, jangan disembunyikan.
 
+## Pengerasan maksimum (detail di `docs/HARDENING.md`, kode di `security-kit/`)
+
+- Pasang `security-kit/` ke app: middleware CSP bernonce, header, `requireAdmin()` (getUser + AAL2 + admin_users, non-admin 404), rate limit gagal-aman, `safe-url`, `upload-validate`, skema zod.
+- Setiap route handler tulis mengikuti pola `security-kit/lib/admin-api-example.ts` (cek Origin, rate limit, requireAdmin, zod, audit log).
+- JANGAN minta, baca, atau tempel `.env`, service role key, atau token. Pakai `.env.example`. Kalau butuh kunci, minta pemilik mengisinya sendiri di Vercel.
+- Jangan longgarkan CSP dengan `unsafe-inline` atau `unsafe-eval` di produksi. Jalankan `security-kit/supabase/rls-tests.sql` setiap skema berubah.
+- Laporkan apa yang belum teruji. Kode di `security-kit/` belum dijalankan di app asli.
+
 ## Halaman admin (detail di `docs/ADMIN.md`)
 
 - Pemilik bukan programmer: semua kerja rutin (tambah konten, upload thumbnail, pasang link) harus bisa lewat `/admin`. Bahasa Indonesia sederhana, mobile dulu.
