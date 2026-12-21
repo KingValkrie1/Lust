@@ -47,6 +47,7 @@ Dibaca oleh opencode, Codex, Claude Code, dan AI lain. Sumber kerja lengkap: `do
 - Setiap route handler tulis mengikuti pola `security-kit/lib/admin-api-example.ts` (cek Origin, rate limit, requireAdmin, zod, audit log).
 - JANGAN minta, baca, atau tempel `.env`, service role key, atau token. Pakai `.env.example`. Kalau butuh kunci, minta pemilik mengisinya sendiri di Vercel.
 - Jangan longgarkan CSP dengan `unsafe-inline` atau `unsafe-eval` di produksi. Jalankan `security-kit/supabase/rls-tests.sql` setiap skema berubah.
+- Kerjakan dan buktikan 10 poin di `docs/CHECKLIST-10.md` (izin, IDOR, RLS, hash, login, MFA, SQL, XSS, upload, CSRF). Jalankan `bash security-kit/scripts/audit.sh src` dan lampirkan hasilnya.
 - Laporkan apa yang belum teruji. Kode di `security-kit/` belum dijalankan di app asli.
 
 ## Halaman admin (detail di `docs/ADMIN.md`)

@@ -92,10 +92,13 @@
     var pg = $('#pg');
     if (pg) {
       function href(p) { var u = new URLSearchParams(location.search); u.set('page', p); return 'games.html?' + u.toString(); }
-      var h = '<a href="' + href(Math.max(1, page - 1)) + '">Previous</a>';
-      for (var i = 1; i <= pages; i++) h += '<a href="' + href(i) + '"' + (i === page ? ' aria-current="page"' : '') + '>' + i + '</a>';
-      h += '<a href="' + href(Math.min(pages, page + 1)) + '">Next</a><span class="pp">' + per + ' per page</span>';
-      pg.innerHTML = h; pg.hidden = list.length === 0;
+      pg.textContent = '';
+      var mk = function (t, p, cur) { var a = d.createElement('a'); a.href = href(p); a.textContent = t; if (cur) a.setAttribute('aria-current', 'page'); pg.appendChild(a); };
+      mk('Previous', Math.max(1, page - 1));
+      for (var i = 1; i <= pages; i++) mk(String(i), i, i === page);
+      mk('Next', Math.min(pages, page + 1));
+      var pp2 = d.createElement('span'); pp2.className = 'pp'; pp2.textContent = per + ' per page'; pg.appendChild(pp2);
+      pg.hidden = list.length === 0;
     }
   }
 
