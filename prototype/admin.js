@@ -83,7 +83,7 @@
     var n = Date.now();
     return {
       items: items,
-      tags: ['Comedy', 'Drama', 'Fantasy', 'Mystery', 'Romance', 'Sci-fi', 'Slice of life', 'Strategy'],
+      tags: ['Comedy', 'Drama', 'Fantasy', 'Mystery', 'Romance', 'Sci-fi', 'Slice of life', 'Strategy'], tagMeta: { Romance: { featured: true }, Comedy: { featured: true } },
       requests: [
         { id: 'r1', title: 'Sample Quest', type: 'game', ref: 'https://example.com/sample-quest', note: 'Versi bahasa Inggris kalau ada.', status: 'new', date: n - 1 * DAY },
         { id: 'r2', title: 'Moonlit Story', type: 'manga', ref: 'javascript:alert(1)', note: 'Contoh link berbahaya: harus tampil sebagai teks, tidak bisa diklik.', status: 'new', date: n - 2 * DAY },
@@ -106,6 +106,7 @@
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
     if (!S || !S.items || !S.settings) S = seed();
+    if (!S.tagMeta) S.tagMeta = {};
     var d0 = seed().settings; Object.keys(d0).forEach(function (k) { if (S.settings[k] === undefined) S.settings[k] = d0[k]; });
   }
   function save() {
@@ -196,7 +197,7 @@
   }
 
   /* ---------- router ---------- */
-  var F = { q: '', type: '', status: '' }, SEL = {};
+  var F = { q: '', type: '', status: '', tag: '' }, SEL = {};
   var root = $('#app');
   function route() {
     var raw = location.hash.replace(/^#\/?/, ''), p = raw.split('?');
@@ -273,6 +274,7 @@
         if (HK[F.status]) { if (health(i).indexOf(F.status) < 0) return false; }
         else if (F.status && F.status !== 'trash' && st !== F.status) return false;
         if (F.type && i.type !== F.type) return false;
+        if (F.tag && i.tags.indexOf(F.tag) < 0) return false;
         if (F.q && (i.title + ' ' + i.tags.join(' ')).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
         return true;
       }).sort(function (a, b) { return b.updated - a.updated; });
@@ -287,6 +289,8 @@
           [btn('Tayangkan', function () { setMany(ids, function (i) { i.status = 'published'; i.publishAt = null; }, 'Ditayangkan', true); }),
            btn('Jadikan draft', function () { setMany(ids, function (i) { i.status = 'draft'; i.publishAt = null; }, 'Dijadikan draft'); }),
            btn('Tandai link sudah dicek', function () { setMany(ids, function (i) { i.links.forEach(function (l) { l.checked = Date.now(); }); }, 'Link ditandai sudah dicek'); }),
+           btn('Tambah tag', function () { ask('Tambah tag ke ' + ids.length + ' judul', 'Ketik nama tag (maks 30 karakter).', { input: { value: '' }, ok: 'Tambah' }).then(function (v) { if (v == null) return; v = String(v).replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return toast('Nama tag kosong.', 'bad'); if (blockHit(v)) return toast('Nama tag memuat kata yang dilarang.', 'bad'); var ex = S.tags.filter(function (x) { return x.toLowerCase() === v.toLowerCase(); })[0]; if (ex) v = ex; else { S.tags.push(v); S.tags.sort(); } setMany(ids.filter(function (id) { var it = item(id); return it && it.tags.length < 12; }), function (i) { if (i.tags.indexOf(v) < 0) i.tags.push(v); }, 'Tag "' + v + '" ditambahkan'); }); }),
+           btn('Lepas tag', function () { ask('Lepas tag dari ' + ids.length + ' judul', 'Ketik nama tag yang mau dilepas.', { input: { value: F.tag || '' }, ok: 'Lepas' }).then(function (v) { if (v == null) return; v = v.trim().toLowerCase(); if (!v) return; setMany(ids, function (i) { i.tags = i.tags.filter(function (x) { return x.toLowerCase() !== v; }); }, 'Tag "' + v + '" dilepas'); }); }),
            btn('Ke sampah', function () { setMany(ids, function (i) { i.deleted = true; }, 'Dipindah ke sampah'); }, 'bad')],
         btn('Batal pilih', function () { SEL = {}; draw(); })));
     }
@@ -343,6 +347,7 @@
         sel('type', [['', 'Semua jenis'], ['game', 'Game'], ['video', 'Video'], ['manga', 'Manga']]),
         sel('status', [['', 'Semua status'], ['published', 'Tayang'], ['draft', 'Draft'], ['scheduled', 'Terjadwal'], ['trash', 'Sampah'], ['stale', HK.stale], ['nothumb', HK.nothumb], ['flag', HK.flag], ['dup', HK.dup]]),
         h('a', { class: 'btn pri', href: '#/edit/new' }, '+ Tambah')),
+      F.tag ? h('div', { class: 'chips', style: 'margin-bottom:8px' }, h('span', { class: 'chip' }, 'Tag: ' + F.tag, h('button', { type: 'button', 'aria-label': 'Hapus filter tag', onclick: function () { F.tag = ''; render(); } }, '\u00d7'))) : null,
       bulkBox, listBox, (function () { draw(); return document.createComment(''); })());
   }
 
@@ -592,32 +597,111 @@
   }
 
   /* ---------- tags ---------- */
+  var TF = { q: '', sort: 'az', show: '' }, TSEL = {};
+  function tmeta(t) { return (S.tagMeta && S.tagMeta[t]) || {}; }
+  function tcount(t) { return S.items.filter(function (i) { return !i.deleted && i.tags.indexOf(t) > -1; }).length; }
+  function cleanTag(v) { return String(v).replace(/\s+/g, ' ').trim().slice(0, 30); }
+  function mergeTags(names, target) {
+    var tl = target.toLowerCase();
+    var meta = { featured: false, hidden: false };
+    names.forEach(function (n) { var m = tmeta(n); meta.featured = meta.featured || !!m.featured; meta.hidden = meta.hidden || !!m.hidden; });
+    S.items.forEach(function (i) {
+      var had = i.tags.some(function (x) { return names.indexOf(x) > -1; });
+      if (!had) return;
+      i.tags = i.tags.filter(function (x) { return names.indexOf(x) < 0; }); if (i.tags.indexOf(target) < 0) i.tags.push(target);
+      i.updated = Date.now();
+    });
+    S.tags = S.tags.filter(function (x) { return names.indexOf(x) < 0; }); if (S.tags.indexOf(target) < 0) S.tags.push(target); S.tags.sort();
+    names.forEach(function (n) { if (n !== target) delete S.tagMeta[n]; }); S.tagMeta[target] = meta;
+  }
   function vTags() {
-    var box = h('div'), inp = h('input', { type: 'text', maxlength: 30, placeholder: 'Tag baru', 'aria-label': 'Tag baru' });
-    function cnt(t) { return S.items.filter(function (i) { return !i.deleted && i.tags.indexOf(t) > -1; }).length; }
-    function draw() {
-      box.replaceChildren(S.tags.length ? h('div', { class: 'list' }, S.tags.map(function (t) {
-        return h('div', { class: 'it' }, h('div', { class: 'mid' }, h('span', { class: 't' }, t), h('span', { class: 'm' }, cnt(t) + ' judul')),
-          h('div', { class: 'acts' },
-            h('button', { class: 'btn sm', type: 'button', onclick: function () { ask('Ubah nama tag', 'Kalau namanya sudah ada, kedua tag digabung.', { input: { value: t }, ok: 'Simpan' }).then(function (v) { if (v == null) return; rename(t, v); }); } }, 'Ubah nama'),
-            h('button', { class: 'btn sm bad', type: 'button', onclick: function () { ask('Hapus tag "' + t + '"?', 'Tag dilepas dari ' + cnt(t) + ' judul.', { ok: 'Hapus', danger: true }).then(function (ok) { if (!ok) return; S.items.forEach(function (i) { i.tags = i.tags.filter(function (x) { return x !== t; }); }); S.tags = S.tags.filter(function (x) { return x !== t; }); logit('Hapus tag: ' + t); save(); draw(); }); } }, 'Hapus')));
-      })) : h('p', { class: 'empty' }, 'Belum ada tag.'));
+    if (!S.tagMeta) S.tagMeta = {};
+    var box = h('div'), bulkBox = h('div'), info = h('p', { class: 'hint' });
+    var inp = h('input', { type: 'text', maxlength: 30, placeholder: 'Tag baru', 'aria-label': 'Tag baru' });
+    function setMeta(t, k, v) { S.tagMeta[t] = Object.assign({}, S.tagMeta[t], (function (o) { o[k] = v; return o; })({})); }
+    function rows() {
+      var list = S.tags.filter(function (t) {
+        if (TF.q && t.toLowerCase().indexOf(TF.q.toLowerCase()) < 0) return false;
+        if (TF.show === 'featured' && !tmeta(t).featured) return false;
+        if (TF.show === 'hidden' && !tmeta(t).hidden) return false;
+        if (TF.show === 'unused' && tcount(t) > 0) return false;
+        return true;
+      });
+      if (TF.sort === 'most') list.sort(function (a, b) { return tcount(b) - tcount(a) || a.localeCompare(b); }); else list.sort(function (a, b) { return a.localeCompare(b); });
+      return list;
+    }
+    function bulk() {
+      var ids = Object.keys(TSEL).filter(function (k) { return TSEL[k] && S.tags.indexOf(k) > -1; });
+      var unused = S.tags.filter(function (t) { return tcount(t) === 0; });
+      var els = [];
+      if (ids.length) {
+        els.push(h('div', { class: 'bulk' }, h('b', null, ids.length + ' dipilih'),
+          ids.length > 1 ? h('button', { class: 'btn sm', type: 'button', onclick: function () {
+            ask('Gabungkan ' + ids.length + ' tag', 'Semua judul yang memakai tag ini akan memakai satu nama saja. Ketik nama tujuan.', { input: { value: ids[0] }, ok: 'Gabungkan' }).then(function (v) {
+              if (v == null) return; v = cleanTag(v); if (!v) return toast('Nama tag tidak boleh kosong.', 'bad');
+              var ex = S.tags.filter(function (x) { return x.toLowerCase() === v.toLowerCase(); })[0]; if (ex) v = ex;
+              var b = snap(); mergeTags(ids, v); TSEL = {}; logit('Gabung tag: ' + ids.join(', ') + ' jadi ' + v); save(); draw(); undoable('Tag digabung jadi "' + v + '".', 'ok', b);
+            });
+          } }, 'Gabungkan') : null,
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { bulkMeta(ids, 'featured', true); } }, 'Unggulkan'),
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { bulkMeta(ids, 'hidden', true); } }, 'Sembunyikan'),
+          h('button', { class: 'btn sm bad', type: 'button', onclick: function () { delTags(ids); } }, 'Hapus'),
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { TSEL = {}; draw(); } }, 'Batal pilih')));
+      }
+      if (unused.length) els.push(h('div', { class: 'bar' }, h('button', { class: 'btn sm', type: 'button', onclick: function () { delTags(unused.slice(), true); } }, 'Bersihkan ' + unused.length + ' tag yang tidak terpakai')));
+      bulkBox.replaceChildren.apply(bulkBox, els);
+    }
+    function bulkMeta(ids, k, v) { var b = snap(); ids.forEach(function (t) { setMeta(t, k, v); }); TSEL = {}; logit('Tag ' + k + ': ' + ids.join(', ')); save(); draw(); undoable(ids.length + ' tag diubah.', 'ok', b); }
+    function delTags(ids, quiet) {
+      var used = ids.reduce(function (n, t) { return n + tcount(t); }, 0);
+      ask('Hapus ' + ids.length + ' tag?', used ? 'Tag dilepas dari ' + used + ' pemakaian judul.' : 'Tidak ada judul yang memakai tag ini.', { ok: 'Hapus', danger: true }).then(function (ok) {
+        if (!ok) return; var b = snap();
+        S.items.forEach(function (i) { i.tags = i.tags.filter(function (x) { return ids.indexOf(x) < 0; }); });
+        S.tags = S.tags.filter(function (x) { return ids.indexOf(x) < 0; }); ids.forEach(function (t) { delete S.tagMeta[t]; }); TSEL = {};
+        logit('Hapus tag: ' + ids.join(', ')); save(); draw(); undoable(ids.length + ' tag dihapus.', 'ok', b);
+      });
     }
     function rename(t, v) {
-      v = v.replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return toast('Nama tag tidak boleh kosong.', 'bad');
+      v = cleanTag(v); if (!v) return toast('Nama tag tidak boleh kosong.', 'bad'); if (v === t) return;
       var ex = S.tags.filter(function (x) { return x.toLowerCase() === v.toLowerCase() && x !== t; })[0]; if (ex) v = ex;
-      S.items.forEach(function (i) { i.tags = i.tags.map(function (x) { return x === t ? v : x; }).filter(function (x, k, a) { return a.indexOf(x) === k; }); });
-      S.tags = S.tags.filter(function (x) { return x !== t; }); if (S.tags.indexOf(v) < 0) S.tags.push(v); S.tags.sort();
-      logit('Ubah tag: ' + t + ' jadi ' + v); save(); draw();
+      var b = snap(); mergeTags([t], v); logit('Ubah tag: ' + t + ' jadi ' + v); save(); draw(); undoable('Nama tag diubah.', 'ok', b);
+    }
+    function row(t) {
+      var m = tmeta(t), n = tcount(t);
+      return h('div', { class: 'it' },
+        h('input', { class: 'ck', type: 'checkbox', 'aria-label': 'Pilih tag ' + t, checked: !!TSEL[t], onchange: function (e) { TSEL[t] = e.target.checked; bulk(); } }),
+        h('div', { class: 'mid' }, h('span', { class: 't' }, t),
+          h('div', { class: 'm' }, n ? h('a', { href: '#/content', onclick: function () { F.tag = t; F.status = ''; F.q = ''; F.type = ''; } }, n + ' judul') : 'Tidak terpakai'),
+          h('div', null, m.featured ? h('span', { class: 'badge published' }, 'Unggulan') : null, ' ', m.hidden ? h('span', { class: 'badge draft' }, 'Disembunyikan') : null)),
+        h('div', { class: 'acts' },
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { setMeta(t, 'featured', !m.featured); save(); draw(); } }, m.featured ? 'Lepas unggulan' : 'Unggulkan'),
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { setMeta(t, 'hidden', !m.hidden); save(); draw(); } }, m.hidden ? 'Tampilkan' : 'Sembunyikan'),
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { ask('Ubah nama tag', 'Kalau namanya sudah ada, kedua tag digabung.', { input: { value: t }, ok: 'Simpan' }).then(function (v) { if (v != null) rename(t, v); }); } }, 'Ubah nama'),
+          h('button', { class: 'btn sm bad', type: 'button', onclick: function () { delTags([t]); } }, 'Hapus')));
+    }
+    function draw() {
+      var list = rows();
+      info.textContent = S.tags.length + ' tag, ' + S.tags.filter(function (t) { return tmeta(t).featured; }).length + ' unggulan, ' + S.tags.filter(function (t) { return tmeta(t).hidden; }).length + ' disembunyikan.';
+      box.replaceChildren(list.length ? h('div', { class: 'list' }, list.map(row)) : h('p', { class: 'empty' }, S.tags.length ? 'Tidak ada tag yang cocok.' : 'Belum ada tag.'));
+      bulk();
     }
     function add() {
-      var v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return toast('Isi nama tag dulu.', 'bad');
+      var v = cleanTag(inp.value); if (!v) return toast('Isi nama tag dulu.', 'bad');
       if (S.tags.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) return toast('Tag itu sudah ada.', 'bad');
-      S.tags.push(v); S.tags.sort(); logit('Tambah tag: ' + v); save(); inp.value = ''; draw();
+      if (blockHit(v)) return toast('Nama tag memuat kata yang dilarang.', 'bad');
+      S.tags.push(v); S.tags.sort(); logit('Tambah tag: ' + v); save(); inp.value = ''; draw(); toast('Tag ditambah.', 'ok');
     }
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    function sel(key, opts, label) { return h('select', { 'aria-label': label, value: TF[key], onchange: function (e) { TF[key] = e.target.value; draw(); } }, opts.map(function (o) { return h('option', { value: o[0] }, o[1]); })); }
     draw();
-    return h('div', null, h('h1', null, 'Tag'), h('div', { class: 'bar' }, inp, h('button', { class: 'btn pri', type: 'button', onclick: add }, 'Tambah')), box);
+    return h('div', null, h('h1', null, 'Tag'),
+      h('div', { class: 'bar' }, inp, h('button', { class: 'btn pri', type: 'button', onclick: add }, 'Tambah')),
+      h('div', { class: 'bar' },
+        h('input', { type: 'search', placeholder: 'Cari tag', 'aria-label': 'Cari tag', value: TF.q, oninput: function (e) { TF.q = e.target.value; draw(); } }),
+        sel('sort', [['az', 'Urut A-Z'], ['most', 'Paling banyak dipakai']], 'Urutan'),
+        sel('show', [['', 'Semua tag'], ['featured', 'Unggulan'], ['hidden', 'Disembunyikan'], ['unused', 'Tidak terpakai']], 'Tampilkan')),
+      info, h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Unggulan = tampil di bagian atas halaman Tag/filter. Disembunyikan = tetap ada di judul tapi tidak tampil di daftar tag publik.'),
+      bulkBox, box);
   }
 
   /* ---------- data: export / import ---------- */

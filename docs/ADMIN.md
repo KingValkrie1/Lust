@@ -37,7 +37,7 @@ Navigasi tab bisa digeser horizontal di HP. Badge angka merah di Request dan Lap
 | Tambah / Edit | Lihat bagian 4. |
 | Request | Request dari pengunjung: Baru / Selesai / Ditolak. "Buat konten" membuka form dengan judul dan jenis terisi, dan menandai request selesai saat disimpan. |
 | Laporan link | Laporan "Link mati / File rusak / Salah judul", digabung per judul dan alasan (dengan jumlah). Aksi: Perbaiki link (buka Edit), Tandai selesai, Abaikan. |
-| Tag | Tambah, ubah nama (nama sudah ada = digabung), hapus. Menampilkan jumlah judul per tag. |
+| Tag | Tambah, cari, urutkan (A-Z / paling banyak dipakai), filter (unggulan / disembunyikan / tidak terpakai). Per tag: Unggulkan, Sembunyikan dari daftar publik, Ubah nama (nama sudah ada = digabung), Hapus, klik jumlah judul untuk melihat judulnya. Pilih banyak tag: Gabungkan jadi satu nama, Unggulkan, Sembunyikan, Hapus, dan "Bersihkan tag yang tidak terpakai". Semua bisa Diurungkan. Di Konten: aksi massal "Tambah tag" dan "Lepas tag". Nama tag juga dicek terhadap kata terlarang. Skema: tambahkan kolom `featured boolean` dan `hidden boolean` di tabel `tags`; penggabungan dilakukan dalam satu transaksi (pindahkan `content_tags`, hapus tag lama). |
 | Data | Ekspor JSON (semua konten termasuk gambar), Ekspor CSV, Impor JSON dengan pratinjau dan validasi, Atur ulang data demo (prototype saja). |
 | Riwayat | Log aktivitas. Di versi asli: baca dari `audit_log`, tidak bisa diubah. |
 | Pengaturan | Nama situs, pengumuman di atas situs (on/off), mode perawatan, daftar domain link yang diizinkan, daftar kata pemblokir. |
