@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import './globals.css';
-import { AgeNotice, BottomNav, SiteFooter, SiteHeader } from '@/components/site';
+import { AgeGate, BottomNav, SiteFooter, SiteHeader } from '@/components/site';
 
 export const metadata: Metadata = {
   title: { default: 'Lust — Koleksi after dark', template: '%s | Lust' },
@@ -11,5 +11,8 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const confirmed = (await cookies()).get('lust-age-confirmed')?.value === 'yes';
-  return <html lang="id"><body><SiteHeader /><AgeNotice confirmed={confirmed} /><main className="main-content">{children}</main><SiteFooter /><BottomNav /></body></html>;
+  const requestedPath = (await headers()).get('x-lust-path') || '/';
+  const returnTo = requestedPath === '/age-gate' || requestedPath.startsWith('/age-confirm') ? '/' : requestedPath;
+  if (!confirmed) return <html lang="id"><body><AgeGate returnTo={returnTo} /></body></html>;
+  return <html lang="id"><body><SiteHeader /><main className="main-content">{children}</main><SiteFooter /><BottomNav /></body></html>;
 }
