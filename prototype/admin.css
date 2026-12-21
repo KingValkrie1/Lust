@@ -33,7 +33,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 64px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 @media (hover:hover){.btn:hover{border-color:var(--mut)}.btn.pri:hover{background:var(--acc2)}}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-input[type=text],input[type=url],input[type=search],input[type=number],input[type=datetime-local],select,textarea{width:100%;min-height:44px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:0 10px;font:inherit}
+input[type=text],input[type=password],input[type=url],input[type=search],input[type=number],input[type=datetime-local],select,textarea{width:100%;min-height:44px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:0 10px;font:inherit}
 textarea{padding:10px;min-height:96px;resize:vertical}
 .bar input[type=search]{flex:1 1 200px;width:auto}.bar select{flex:0 1 150px;width:auto}
 label.f{display:block;margin-bottom:12px;font-size:13px;color:var(--mut)}
@@ -88,3 +88,14 @@ dialog.dlg .a{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* daftar: aksi pindah ke baris bawah di layar kecil */
 @media (max-width:699px){.it{flex-wrap:wrap}.it .mid{flex:1 1 0}.it .acts{flex:0 0 100%;justify-content:flex-start;padding-left:32px}.it .th.v{width:64px;height:36px}}
+
+.btn.warn{color:var(--warn);border-color:#6b5320}
+.barrow{display:grid;grid-template-columns:70px 1fr 30px;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+.barrow i{display:block;height:10px;background:var(--acc);border-radius:2px;min-width:2px}.barrow b{text-align:right}
+.meter{height:8px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;margin:8px 0;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok)}.meter.hot i{background:var(--bad)}
+.meter.lv1 i{background:var(--bad)}.meter.lv2 i{background:var(--warn)}.meter.lv3 i,.meter.lv4 i{background:var(--ok)}
+.okk{color:var(--ok);font-weight:600}.bdd{color:var(--warn);font-weight:600}
+.lnk{background:none;border:0;cursor:pointer;font:inherit}
+body.locked .top>:not(.brand):not(.grow),body.locked .tabs,body.locked .demo,body.locked main{display:none}
+.lockbox{max-width:340px;margin:64px auto;padding:20px 16px;display:flex;flex-direction:column;gap:10px}

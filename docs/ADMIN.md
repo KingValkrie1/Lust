@@ -44,6 +44,19 @@ Navigasi tab bisa digeser horizontal di HP. Badge angka merah di Request dan Lap
 
 CSV: sel yang diawali `= + - @` wajib diberi awalan `'` supaya tidak dieksekusi sebagai rumus saat dibuka di Excel/Sheets.
 
+## 3b. Fitur dashboard dan keamanan tambahan (sudah ada di prototype)
+
+- **Pemeriksaan konten** di Ringkasan: link belum dicek lebih dari 30 hari, tayang tanpa thumbnail, judul/deskripsi/tag terkena kata terlarang, link ganda antar konten. Tiap baris membuka Konten dengan filter yang sesuai. Di versi asli, jalankan pemeriksaan ulang kata terlarang setiap kali daftar kata diubah.
+- **Pengingat cadangan**: peringatan kuning jika belum pernah ekspor atau lebih dari 7 hari. **Peringatan PIN/2FA** jika admin belum dikunci.
+- **Komposisi** per jenis dan **indikator penyimpanan** (versi asli: pemakaian bucket `covers` dan kuota database).
+- **Tarik** (takedown cepat) di baris konten tayang: satu tekan jadi draft, tercatat di log. Untuk permintaan penghapusan yang mendesak.
+- **Urungkan** selama 9 detik setelah hapus, tarik, aksi massal. Di versi asli: soft delete dan status sebelumnya disimpan, bukan snapshot memori.
+- **Tandai link sudah dicek** secara massal.
+- **Tab Keamanan**: status keamanan, PIN kunci (PBKDF2-SHA256 150.000 putaran, garam acak, hash saja yang disimpan, tunda makin lama setelah 3 kali salah), kunci otomatis saat tidak aktif (5/15/30 menit), tombol Kunci, pembuat password acak (`crypto.getRandomValues`, tanpa modulo bias) dengan meter kekuatan, dan tombol **Darurat: tarik semua konten** (harus mengetik TARIK, bisa diurungkan).
+- Saat terkunci, isi halaman disembunyikan (bukan hanya ditutup overlay).
+
+Catatan: PIN di prototype hanya pengaman tambahan di satu browser dan bisa dilewati oleh orang yang menguasai browser itu. Versi asli wajib memakai login server, 2FA, sesi dengan masa berlaku, dan rate limit di server. Kunci otomatis di versi asli = sesi habis dan wajib login ulang.
+
 ## 4. Form Tambah / Edit
 
 Dua kolom di desktop (kiri: isian, kanan: gambar, status, konfirmasi), satu kolom di HP. Tombol Simpan menempel di bawah.

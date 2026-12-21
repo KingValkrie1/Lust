@@ -39,10 +39,19 @@
   function hueOf(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 360; return n; }
   function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   var tt;
-  function toast(msg, kind) {
+  function toast(msg, kind, act) {
     var t = $('#toast'); t.textContent = msg; t.className = 'toast ' + (kind || ''); t.hidden = false;
-    clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 3800);
+    if (act) t.appendChild(h('button', { class: 'btn sm', type: 'button', style: 'margin-left:10px', onclick: function () { t.hidden = true; act.fn(); } }, act.text));
+    clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, act ? 9000 : 3800);
   }
+  /* Urungkan: simpan salinan data sebelum aksi berisiko (hanya di memori) */
+  function undoable(msg, kind, before) {
+    toast(msg, kind, { text: 'Urungkan', fn: function () {
+      try { S = JSON.parse(before); } catch (e) { return toast('Tidak bisa mengurungkan.', 'bad'); }
+      SEL = {}; logit('Urungkan: ' + msg); save(); render(); toast('Dikembalikan.', 'ok');
+    } });
+  }
+  function snap() { return JSON.stringify(S); }
 
   /* ---------- data ---------- */
   function mk(id, type, title, genre, status, tags, ago) {
@@ -89,7 +98,7 @@
       log: [{ t: n - 2 * DAY, a: 'Data contoh dibuat' }],
       settings: {
         site: 'Lust', announce: '', announceOn: false, maintenance: false,
-        allowed: ['safelinku.com'],
+        allowed: ['safelinku.com'], idle: 15, pin: null, pinFail: { n: 0, until: 0 }, lastExport: null,
         block: ['loli', 'lolicon', 'shota', 'shotacon', 'underage', 'under age', 'bawah umur', 'anak kecil', 'bocah', 'child', 'children', 'pedo', 'toddler', 'infant']
       }
     };
@@ -97,6 +106,7 @@
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
     if (!S || !S.items || !S.settings) S = seed();
+    var d0 = seed().settings; Object.keys(d0).forEach(function (k) { if (S.settings[k] === undefined) S.settings[k] = d0[k]; });
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
@@ -107,6 +117,17 @@
     if (it.deleted) return 'trash';
     if (it.status === 'scheduled' && it.publishAt && it.publishAt <= Date.now()) return 'published';
     return it.status;
+  }
+  var HK = { stale: 'Link perlu dicek', nothumb: 'Tanpa thumbnail', flag: 'Terdeteksi kata terlarang', dup: 'Link ganda' };
+  function isStale(i) { return i.links.some(function (l) { return !l.checked || Date.now() - l.checked > 30 * DAY; }); }
+  function health(i) {
+    var f = [];
+    if (i.deleted) return f;
+    if (isStale(i)) f.push('stale');
+    if (eff(i) === 'published' && !i.thumb) f.push('nothumb');
+    if (blockHit([i.title, i.desc, i.tags.join(' ')].join(' '))) f.push('flag');
+    if (i.links.some(function (l) { return S.items.some(function (o) { return o !== i && !o.deleted && o.links.some(function (m) { return m.url === l.url; }); }); })) f.push('dup');
+    return f;
   }
   function item(id) { return S.items.filter(function (i) { return i.id === id; })[0]; }
   function blockHit(text) {
@@ -138,7 +159,7 @@
     o = o || {};
     return new Promise(function (res) {
       var done = false, dlg = h('dialog', { class: 'dlg' });
-      var inp = o.input ? h('input', { type: 'text', value: o.input.value || '', 'aria-label': title, maxlength: 30 }) : null;
+      var inp = o.input ? h('input', { type: 'text', value: o.input.value || '', 'aria-label': title, maxlength: 60 }) : null;
       function end(v) { if (done) return; done = true; if (dlg.open) dlg.close(); dlg.remove(); res(v); }
       dlg.appendChild(h('h2', null, title));
       if (msg) dlg.appendChild(h('p', { class: 'hint' }, msg));
@@ -188,7 +209,7 @@
     $('#c-req').textContent = nr || ''; $('#c-rep').textContent = np || '';
   }
   function render() {
-    var r = route(), views = { dashboard: vDash, content: vContent, edit: vEdit, requests: vReq, reports: vRep, tags: vTags, data: vData, log: vLog, settings: vSet };
+    var r = route(), views = { dashboard: vDash, content: vContent, edit: vEdit, requests: vReq, reports: vRep, tags: vTags, data: vData, log: vLog, settings: vSet, security: vSec };
     $$('#tabs a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === r.name); if (a.dataset.r === r.name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     counts();
     root.replaceChildren((views[r.name] || vDash)(r));
@@ -208,18 +229,36 @@
     ];
     var statEls = stats.map(function (s) { return h('a', { class: 'stat', href: s[2], onclick: function () { F.status = s[3]; F.q = ''; F.type = ''; } }, h('b', null, s[1]), h('span', null, s[0])); });
     var nr = S.requests.filter(function (r) { return r.status === 'new'; }).length, np = S.reports.filter(function (r) { return r.status === 'open'; }).length;
-    var noThumb = live.filter(function (i) { return eff(i) === 'published' && !i.thumb; }).length;
-    var stale = live.filter(function (i) { return i.links.some(function (l) { return !l.checked || Date.now() - l.checked > 30 * DAY; }); }).length;
     var todo = [
-      [nr, 'request baru menunggu', '#/requests'], [np, 'laporan link belum ditangani', '#/reports'],
-      [noThumb, 'judul tayang tanpa thumbnail', '#/content'], [stale, 'judul punya link yang belum dicek lebih dari 30 hari', '#/content']
+      [nr, 'request baru menunggu', '#/requests'], [np, 'laporan link belum ditangani', '#/reports']
     ].filter(function (t) { return t[0] > 0; });
+    var types = ['game', 'video', 'manga'].map(function (k) { return [TYPES[k], live.filter(function (i) { return i.type === k; }).length]; });
+    var mx = Math.max(1, Math.max.apply(null, types.map(function (t) { return t[1]; })));
+    var le = S.settings.lastExport, bAge = le ? Math.floor((Date.now() - le) / DAY) : null;
+    var bakBad = le == null || bAge > 7;
+    var used = 0; try { used = new Blob([localStorage.getItem(KEY) || '']).size; } catch (e) {}
+    var pct = Math.min(100, Math.round(used / (5 * 1024 * 1024) * 100));
+    var hc = { stale: 0, nothumb: 0, flag: 0, dup: 0 };
+    live.forEach(function (i) { health(i).forEach(function (k) { hc[k]++; }); });
+    var hrows = Object.keys(hc).filter(function (k) { return hc[k] > 0; }).map(function (k) {
+      return h('div', { class: 'logrow' }, h('a', { href: '#/content', onclick: function () { F.status = k; F.q = ''; F.type = ''; } }, h('b', null, hc[k]), ' judul: ' + HK[k]));
+    });
+    var secBad = !S.settings.pin;
     return h('div', null,
       h('h1', null, 'Ringkasan'),
+      secBad ? h('div', { class: 'warnb' }, 'Admin belum dikunci PIN. ', h('a', { href: '#/security' }, 'Pasang PIN sekarang')) : null,
+      bakBad ? h('div', { class: 'warnb' }, le == null ? 'Belum pernah ada cadangan data. ' : 'Cadangan terakhir ' + bAge + ' hari lalu. ', h('a', { href: '#/data' }, 'Buat cadangan')) : null,
       h('div', { class: 'grid stats' }, statEls),
       h('div', { class: 'bar', style: 'margin-top:12px' }, h('a', { class: 'btn pri', href: '#/edit/new' }, '+ Tambah konten')),
       h('div', { class: 'card' }, h('h2', null, 'Perlu perhatian'),
         todo.length ? todo.map(function (t) { return h('div', { class: 'logrow' }, h('a', { href: t[2] }, h('b', null, t[0]), ' ', t[1])); }) : h('p', { class: 'hint' }, 'Semua beres.')),
+      h('div', { class: 'card' }, h('h2', null, 'Pemeriksaan konten'), hrows.length ? hrows : h('p', { class: 'hint' }, 'Tidak ada masalah ditemukan.')),
+      h('div', { class: 'card' }, h('h2', null, 'Komposisi'), types.map(function (t) {
+        return h('div', { class: 'barrow' }, h('span', null, t[0]), h('i', { style: 'width:' + Math.round(t[1] / mx * 100) + '%' }), h('b', null, t[1]));
+      })),
+      h('div', { class: 'card' }, h('h2', null, 'Penyimpanan browser (demo)'),
+        h('div', { class: 'meter' + (pct > 70 ? ' hot' : '') }, h('i', { style: 'width:' + pct + '%' })),
+        h('p', { class: 'hint' }, (used / 1024).toFixed(0) + ' KB dari sekitar 5 MB.' + (pct > 70 ? ' Hampir penuh, ekspor cadangan dan kurangi gambar.' : ''))),
       h('div', { class: 'card' }, h('h2', null, 'Aktivitas terakhir'),
         S.log.slice(0, 5).map(function (l) { return h('div', { class: 'logrow' }, l.a, h('small', null, fdt(l.t))); })));
   }
@@ -231,7 +270,8 @@
       return S.items.filter(function (i) {
         var st = eff(i);
         if (F.status === 'trash' ? !i.deleted : i.deleted) return false;
-        if (F.status && F.status !== 'trash' && st !== F.status) return false;
+        if (HK[F.status]) { if (health(i).indexOf(F.status) < 0) return false; }
+        else if (F.status && F.status !== 'trash' && st !== F.status) return false;
         if (F.type && i.type !== F.type) return false;
         if (F.q && (i.title + ' ' + i.tags.join(' ')).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
         return true;
@@ -246,19 +286,20 @@
         trash ? [btn('Pulihkan', function () { setMany(ids, function (i) { i.deleted = false; }, 'Dipulihkan'); }), btn('Hapus permanen', function () { purge(ids); }, 'bad')] :
           [btn('Tayangkan', function () { setMany(ids, function (i) { i.status = 'published'; i.publishAt = null; }, 'Ditayangkan', true); }),
            btn('Jadikan draft', function () { setMany(ids, function (i) { i.status = 'draft'; i.publishAt = null; }, 'Dijadikan draft'); }),
+           btn('Tandai link sudah dicek', function () { setMany(ids, function (i) { i.links.forEach(function (l) { l.checked = Date.now(); }); }, 'Link ditandai sudah dicek'); }),
            btn('Ke sampah', function () { setMany(ids, function (i) { i.deleted = true; }, 'Dipindah ke sampah'); }, 'bad')],
         btn('Batal pilih', function () { SEL = {}; draw(); })));
     }
     function btn(t, f, k) { return h('button', { class: 'btn sm ' + (k || ''), type: 'button', onclick: f }, t); }
     function setMany(ids, fn, msg, needLinks) {
-      var skipped = 0;
+      var skipped = 0, before = snap();
       ids.forEach(function (id) {
         var it = item(id); if (!it) return;
         if (needLinks && (!it.links.length || !it.adult)) { skipped++; return; }
         fn(it); it.updated = Date.now();
       });
       logit(msg + ': ' + (ids.length - skipped) + ' judul'); SEL = {}; save(); draw();
-      toast(msg + ' (' + (ids.length - skipped) + ' judul)' + (skipped ? '. ' + skipped + ' dilewati karena belum punya link.' : '.'), skipped ? 'bad' : 'ok');
+      undoable(msg + ' (' + (ids.length - skipped) + ' judul)' + (skipped ? '. ' + skipped + ' dilewati karena belum punya link.' : '.'), skipped ? 'bad' : 'ok', before);
     }
     function purge(ids) {
       ask('Hapus permanen?', ids.length + ' judul akan hilang selamanya dan tidak bisa dipulihkan.', { ok: 'Hapus permanen', danger: true }).then(function (ok) {
@@ -279,7 +320,8 @@
            var c = clone(it); c.id = uid(); c.title = it.title + ' (salinan)'; c.slug = slugify(c.title) + '-' + Math.random().toString(36).slice(2, 5); c.status = 'draft'; c.publishAt = null; c.created = c.updated = Date.now();
            S.items.push(c); logit('Duplikat: ' + it.title); save(); draw(); toast('Salinan dibuat sebagai draft.', 'ok');
          }),
-         btn('Hapus', function () { it.deleted = true; it.updated = Date.now(); logit('Ke sampah: ' + it.title); save(); draw(); toast('Dipindah ke sampah. Bisa dipulihkan dari filter Sampah.', 'ok'); }, 'bad')];
+         btn('Hapus', function () { var b = snap(); it.deleted = true; it.updated = Date.now(); logit('Ke sampah: ' + it.title); save(); draw(); undoable('Dipindah ke sampah.', 'ok', b); }, 'bad')];
+      if (!trash && (st === 'published' || st === 'scheduled')) acts.unshift(btn('Tarik', function () { var b = snap(); it.status = 'draft'; it.publishAt = null; it.updated = Date.now(); logit('Ditarik dari situs (takedown): ' + it.title); save(); draw(); undoable('Ditarik ke draft, tidak tampil di situs lagi.', 'ok', b); }, 'warn'));
       return h('div', { class: 'it' },
         h('input', { class: 'ck', type: 'checkbox', 'aria-label': 'Pilih ' + it.title, checked: !!SEL[it.id], onchange: function (e) { SEL[it.id] = e.target.checked; bulk(); } }),
         thumb(it),
@@ -299,7 +341,7 @@
       h('div', { class: 'bar' },
         h('input', { type: 'search', placeholder: 'Cari judul atau tag', 'aria-label': 'Cari', value: F.q, oninput: function (e) { F.q = e.target.value; draw(); } }),
         sel('type', [['', 'Semua jenis'], ['game', 'Game'], ['video', 'Video'], ['manga', 'Manga']]),
-        sel('status', [['', 'Semua status'], ['published', 'Tayang'], ['draft', 'Draft'], ['scheduled', 'Terjadwal'], ['trash', 'Sampah']]),
+        sel('status', [['', 'Semua status'], ['published', 'Tayang'], ['draft', 'Draft'], ['scheduled', 'Terjadwal'], ['trash', 'Sampah'], ['stale', HK.stale], ['nothumb', HK.nothumb], ['flag', HK.flag], ['dup', HK.dup]]),
         h('a', { class: 'btn pri', href: '#/edit/new' }, '+ Tambah')),
       bulkBox, listBox, (function () { draw(); return document.createComment(''); })());
   }
@@ -623,7 +665,7 @@
     return h('div', null, h('h1', null, 'Data'),
       h('div', { class: 'card' }, h('h2', null, 'Cadangan'), h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Simpan cadangan sebelum menghapus banyak data. File JSON memuat semua konten, termasuk gambar.'),
         h('div', { class: 'bar' },
-          h('button', { class: 'btn', type: 'button', onclick: function () { download('lust-konten-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ version: 1, items: S.items.filter(function (i) { return !i.deleted; }) }, null, 1), 'application/json'); } }, 'Ekspor JSON'),
+          h('button', { class: 'btn', type: 'button', onclick: function () { S.settings.lastExport = Date.now(); save(); download('lust-konten-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ version: 1, items: S.items.filter(function (i) { return !i.deleted; }) }, null, 1), 'application/json'); } }, 'Ekspor JSON'),
           h('button', { class: 'btn', type: 'button', onclick: function () {
             var head = ['id', 'jenis', 'judul', 'genre', 'status', 'tag', 'link', 'diubah'];
             var rows = S.items.filter(function (i) { return !i.deleted; }).map(function (i) { return [i.id, i.type, i.title, i.genre, eff(i), i.tags.join(';'), i.links.map(function (l) { return l.url; }).join(' '), new Date(i.updated).toISOString()].map(csvCell).join(','); });
@@ -660,7 +702,126 @@
       } }, 'Simpan pengaturan'));
   }
 
+  /* ---------- keamanan: PIN, kunci otomatis, generator password ---------- */
+  var locked = false, idleT = null, unlockedKey = 'lust_admin_unlocked';
+  function b64(buf) { var a = new Uint8Array(buf), o = ''; for (var i = 0; i < a.length; i++) o += String.fromCharCode(a[i]); return btoa(o); }
+  function unb64(t) { var o = atob(t), a = new Uint8Array(o.length); for (var i = 0; i < o.length; i++) a[i] = o.charCodeAt(i); return a; }
+  function derive(pin, salt, iter) {
+    if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error('Browser ini tidak mendukung kunci PIN (butuh https atau localhost).'));
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits'])
+      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, k, 256); })
+      .then(b64);
+  }
+  function setPin(pin) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iter = 150000;
+    return derive(pin, salt, iter).then(function (hh) { S.settings.pin = { salt: b64(salt), hash: hh, iter: iter }; S.settings.pinFail = { n: 0, until: 0 }; });
+  }
+  function sameStr(a, b) { if (a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+  function checkPin(pin) { var p = S.settings.pin; return derive(pin, unb64(p.salt), p.iter).then(function (hh) { return sameStr(hh, p.hash); }); }
+  function setLocked(v) {
+    locked = v; document.body.classList.toggle('locked', v);
+    var old = $('#lock'); if (old) old.remove();
+    try { if (v) sessionStorage.removeItem(unlockedKey); else sessionStorage.setItem(unlockedKey, '1'); } catch (e) {}
+    if (!v) { armIdle(); return; }
+    var inp = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'PIN', maxlength: 32, placeholder: 'PIN' });
+    var msg = h('div', { class: 'err', role: 'alert', hidden: true }), btn = h('button', { class: 'btn pri', type: 'submit' }, 'Buka');
+    var box = h('form', { class: 'lockbox', id: 'lock', onsubmit: function (e) {
+      e.preventDefault();
+      var f = S.settings.pinFail, now = Date.now();
+      if (f.until > now) { msg.textContent = 'Terlalu banyak percobaan. Coba lagi dalam ' + Math.ceil((f.until - now) / 1000) + ' detik.'; msg.hidden = false; return; }
+      btn.disabled = true;
+      checkPin(inp.value).then(function (ok) {
+        btn.disabled = false;
+        if (ok) { f.n = 0; f.until = 0; save(); setLocked(false); render(); return; }
+        f.n++; if (f.n >= 3) f.until = Date.now() + Math.min(300, Math.pow(2, f.n - 2) * 5) * 1000;
+        save(); inp.value = ''; msg.textContent = 'PIN salah.' + (f.until > Date.now() ? ' Ditunda ' + Math.ceil((f.until - Date.now()) / 1000) + ' detik.' : ''); msg.hidden = false; inp.focus();
+      }).catch(function (x) { btn.disabled = false; msg.textContent = x.message; msg.hidden = false; });
+    } }, h('h1', null, 'Admin terkunci'), h('p', { class: 'hint' }, 'Masukkan PIN untuk lanjut.'), inp, msg, btn,
+      h('button', { class: 'btn sm', type: 'button', style: 'margin-top:14px', onclick: function () {
+        ask('Lupa PIN?', 'Di mode demo, satu-satunya jalan adalah menghapus semua data admin di browser ini. Di versi asli, pemulihan lewat login dan email.', { ok: 'Hapus data demo', danger: true }).then(function (ok) {
+          if (!ok) return; try { localStorage.removeItem(KEY); sessionStorage.clear(); } catch (e) {} S = seed(); setLocked(false); go('#/dashboard');
+        });
+      } }, 'Lupa PIN'));
+    document.body.appendChild(box); inp.focus();
+  }
+  function armIdle() {
+    clearTimeout(idleT);
+    var m = Number(S.settings.idle) || 0;
+    if (!m || !S.settings.pin || locked) return;
+    idleT = setTimeout(function () { setLocked(true); }, m * 60000);
+  }
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (n) { window.addEventListener(n, function () { if (!locked) armIdle(); }, { passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && S.settings.pin && Number(S.settings.idle) && !locked) { /* kunci saat tab disembunyikan lebih dari batas idle ditangani timer */ } });
+
+  function gen(len, sym) {
+    var set = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789' + (sym ? '!@#$%^&*-_=+?' : ''), out = '', buf = new Uint32Array(len), lim = Math.floor(4294967296 / set.length) * set.length;
+    for (var i = 0; i < len; i++) { var v; do { v = crypto.getRandomValues(new Uint32Array(1))[0]; } while (v >= lim); out += set[v % set.length]; }
+    return out;
+  }
+  function strength(p) {
+    if (!p) return { s: 0, t: '' };
+    var pool = (/[a-z]/.test(p) ? 26 : 0) + (/[A-Z]/.test(p) ? 26 : 0) + (/[0-9]/.test(p) ? 10 : 0) + (/[^a-zA-Z0-9]/.test(p) ? 32 : 0);
+    var bits = p.length * Math.log(pool || 1) / Math.LN2;
+    if (/^(.)\1+$/.test(p) || /(password|qwerty|admin|123456|lust|letmein)/i.test(p)) bits = Math.min(bits, 20);
+    if (p.length < 12) bits = Math.min(bits, 35);
+    var lv = bits < 35 ? 1 : bits < 55 ? 2 : bits < 75 ? 3 : 4;
+    return { s: lv, t: ['', 'Lemah', 'Cukup', 'Kuat', 'Sangat kuat'][lv] + (p.length < 12 ? ' (minimal 12 karakter)' : '') };
+  }
+  function vSec() {
+    var st = S.settings, has = !!st.pin;
+    var msg = h('div', { class: 'err', hidden: true }), pin1 = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'new-password', maxlength: 32, 'aria-label': 'PIN baru' }), pin2 = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'new-password', maxlength: 32, 'aria-label': 'Ulangi PIN' });
+    function saveIdle(v) { st.idle = Number(v); logit('Kunci otomatis: ' + (st.idle ? st.idle + ' menit' : 'mati')); save(); armIdle(); toast('Tersimpan.', 'ok'); }
+    var pwOut = h('input', { type: 'text', readonly: true, 'aria-label': 'Password acak', value: gen(20, true) }), meter = h('div', { class: 'meter' }, h('i')), mt = h('p', { class: 'hint' }), lenIn = h('input', { type: 'range', min: 12, max: 40, value: 20, 'aria-label': 'Panjang password' }), symCk = h('input', { type: 'checkbox', checked: true, id: 'sym' });
+    function paint(p) { var r = strength(p); meter.firstChild.style.width = r.s * 25 + '%'; meter.className = 'meter lv' + r.s; mt.textContent = p ? r.t : ''; }
+    function regen() { pwOut.value = gen(Number(lenIn.value), symCk.checked); paint(pwOut.value); }
+    lenIn.addEventListener('input', regen); symCk.addEventListener('change', regen);
+    var own = h('input', { type: 'password', autocomplete: 'off', 'aria-label': 'Cek kekuatan password', placeholder: 'Ketik password untuk dicek (tidak disimpan)', oninput: function (e) { var r = strength(e.target.value); mt2.textContent = e.target.value ? r.t : ''; m2.firstChild.style.width = r.s * 25 + '%'; m2.className = 'meter lv' + r.s; } }), m2 = h('div', { class: 'meter' }, h('i')), mt2 = h('p', { class: 'hint' });
+    paint(pwOut.value);
+    var sel = h('select', { 'aria-label': 'Kunci otomatis', value: String(st.idle), onchange: function (e) { saveIdle(e.target.value); } },
+      [['0', 'Mati'], ['5', '5 menit'], ['15', '15 menit'], ['30', '30 menit']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+    var checks = [
+      ['PIN kunci admin', has], ['Kunci otomatis aktif', has && st.idle > 0], ['Cadangan data dalam 7 hari terakhir', !!st.lastExport && Date.now() - st.lastExport < 7 * DAY],
+      ['Daftar domain link dibatasi', st.allowed.length > 0], ['Kata pemblokir terisi', st.block.length > 0]
+    ];
+    return h('div', null, h('h1', null, 'Keamanan'),
+      h('div', { class: 'card' }, h('h2', null, 'Status'), checks.map(function (c) { return h('div', { class: 'logrow' }, h('span', { class: c[1] ? 'okk' : 'bdd' }, c[1] ? 'Aman  ' : 'Perlu  '), c[0]); })),
+      h('div', { class: 'card' }, h('h2', null, has ? 'Ganti atau hapus PIN' : 'Pasang PIN'),
+        h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'PIN 6 sampai 32 karakter. Disimpan sebagai hash (PBKDF2, 150.000 putaran, garam acak), bukan teks asli. Setelah 3 kali salah, dikunci sementara dan makin lama. Ini pengaman tambahan di perangkat ini. Versi asli memakai login + 2FA di server.'),
+        h('label', { class: 'f' }, h('span', { class: 'l' }, 'PIN baru'), pin1), h('label', { class: 'f' }, h('span', { class: 'l' }, 'Ulangi PIN'), pin2), msg,
+        h('div', { class: 'bar' },
+          h('button', { class: 'btn pri', type: 'button', onclick: function () {
+            msg.hidden = false;
+            if (pin1.value.length < 6) return void (msg.textContent = 'PIN minimal 6 karakter.');
+            if (/^(.)\1+$/.test(pin1.value) || /^(0123|1234|123456|654321)/.test(pin1.value)) return void (msg.textContent = 'PIN terlalu mudah ditebak.');
+            if (pin1.value !== pin2.value) return void (msg.textContent = 'Kedua PIN tidak sama.');
+            setPin(pin1.value).then(function () { logit(has ? 'PIN diganti' : 'PIN dipasang'); if (save()) { toast('PIN tersimpan.', 'ok'); try { sessionStorage.setItem(unlockedKey, '1'); } catch (e) {} armIdle(); render(); } }).catch(function (x) { msg.textContent = x.message; });
+          } }, has ? 'Ganti PIN' : 'Pasang PIN'),
+          has ? h('button', { class: 'btn bad', type: 'button', onclick: function () { ask('Hapus PIN?', 'Admin tidak lagi terkunci.', { ok: 'Hapus PIN', danger: true }).then(function (ok) { if (!ok) return; st.pin = null; logit('PIN dihapus'); save(); clearTimeout(idleT); render(); }); } }, 'Hapus PIN') : null,
+          has ? h('button', { class: 'btn', type: 'button', onclick: function () { setLocked(true); } }, 'Kunci sekarang') : null)),
+      h('div', { class: 'card' }, h('h2', null, 'Kunci otomatis saat tidak aktif'), sel, has ? null : h('p', { class: 'hint' }, 'Pasang PIN dulu supaya kunci otomatis berfungsi.')),
+      h('div', { class: 'card' }, h('h2', null, 'Pembuat password kuat'),
+        h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Dibuat acak di browser ini dengan crypto.getRandomValues. Salin ke pengelola password, jangan dikirim lewat chat.'),
+        pwOut, meter, mt, h('label', { class: 'f' }, h('span', { class: 'l' }, 'Panjang'), lenIn), h('label', { class: 'chk', for: 'sym' }, symCk, h('span', null, 'Pakai simbol')),
+        h('div', { class: 'bar' }, h('button', { class: 'btn', type: 'button', onclick: regen }, 'Buat lagi'),
+          h('button', { class: 'btn', type: 'button', onclick: function () { if (navigator.clipboard) navigator.clipboard.writeText(pwOut.value).then(function () { toast('Disalin.', 'ok'); }, function () { toast('Gagal menyalin. Salin manual.', 'bad'); }); } }, 'Salin')),
+        h('div', { style: 'margin-top:14px' }, own, m2, mt2)),
+      h('div', { class: 'card' }, h('h2', null, 'Darurat: tarik semua konten'),
+        h('p', { class: 'hint', style: 'margin-bottom:8px' }, 'Untuk permintaan takedown mendesak atau kebocoran. Semua konten tayang dan terjadwal dijadikan draft sekarang juga. Tidak ada yang dihapus.'),
+        h('button', { class: 'btn bad', type: 'button', onclick: function () {
+          ask('Tarik SEMUA konten dari situs?', 'Ketik TARIK untuk melanjutkan.', { input: { value: '' }, ok: 'Tarik semua', danger: true }).then(function (v) {
+            if (v == null) return; if (v.trim() !== 'TARIK') return toast('Dibatalkan. Kata yang diketik harus TARIK.', 'bad');
+            var b = snap(), n = 0; S.items.forEach(function (i) { if (!i.deleted && (i.status === 'published' || i.status === 'scheduled')) { i.status = 'draft'; i.publishAt = null; i.updated = Date.now(); n++; } });
+            logit('DARURAT: ' + n + ' konten ditarik ke draft'); save(); render(); undoable(n + ' konten ditarik ke draft.', 'ok', b);
+          });
+        } }, 'Tarik semua konten')),
+      h('div', { class: 'card' }, h('h2', null, 'Wajib di versi asli (server)'),
+        h('p', { class: 'hint' }, 'Login dengan password kuat, 2FA admin, cek admin di server tiap request, rate limit, RLS di semua tabel, validasi upload di server, audit log tak bisa diubah, header CSP/HSTS. Rinciannya di docs/ADMIN.md dan docs/SECURITY.md. PIN di prototype ini hanya demo dan tidak menggantikan itu.')));
+  }
+
   load();
   window.addEventListener('hashchange', render);
+  var lb = $('#lockbtn'); lb.addEventListener('click', function () { if (S.settings.pin) setLocked(true); else { toast('Pasang PIN dulu di tab Keamanan.', 'bad'); go('#/security'); } }); lb.hidden = false;
+  var needLock = false; try { needLock = !!(S.settings.pin && !sessionStorage.getItem(unlockedKey)); } catch (e) { needLock = !!S.settings.pin; }
   render();
+  if (needLock) setLocked(true); else armIdle();
 })();
