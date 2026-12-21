@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin | Lust</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F0F11">
+<link rel="icon" href="brand/lust-ears.svg" type="image/svg+xml">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="admin.css"></head>
+<body>
+<header class="top">
+ <a class="brand" href="#/dashboard">Lust <span>Admin</span></a>
+ <span class="grow"></span>
+ <button class="lnk" id="lockbtn" type="button" hidden>Kunci</button>
+ <a class="lnk" href="index.html">Lihat situs</a>
+</header>
+<nav class="tabs" id="tabs" aria-label="Menu admin">
+ <a href="#/dashboard" data-r="dashboard">Ringkasan</a>
+ <a href="#/content" data-r="content">Konten</a>
+ <a href="#/edit/new" data-r="edit">Tambah</a>
+ <a href="#/requests" data-r="requests">Request <b class="cnt" id="c-req"></b></a>
+ <a href="#/reports" data-r="reports">Laporan link <b class="cnt" id="c-rep"></b></a>
+ <a href="#/tags" data-r="tags">Tag</a>
+ <a href="#/data" data-r="data">Data</a>
+ <a href="#/log" data-r="log">Riwayat</a>
+ <a href="#/security" data-r="security">Keamanan</a>
+ <a href="#/settings" data-r="settings">Pengaturan</a>
+</nav>
+<div class="demo">Mode demo: data hanya tersimpan di browser ini. Versi asli memakai login admin dan database (lihat docs/ADMIN.md).</div>
+<main id="app"><noscript><p class="empty">Halaman admin butuh JavaScript. Aktifkan JavaScript lalu muat ulang.</p></noscript></main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="admin.js"></script>
+</body></html>
